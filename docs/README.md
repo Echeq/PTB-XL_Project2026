@@ -39,4 +39,7 @@ The assignment brief is `PTB-XL_ECG_MultiLabel_Classification_Assignment.md`
 - [x] Modular monolith skeleton (`src/ptbxl_ecg/`)
 - [x] Labels, splits, metrics, preprocessing + 19 tests
 - [x] Task 1 statistics on real data
-- [ ] Waveform cache (running) → model → evaluation → report/slides
+- [x] Waveform cache (21,388 records, 152 s, 0 NaN)
+- [x] Dataset, ResNet1D, training loop, evaluation, figures (33 tests)
+- [x] Smoke run end-to-end (`runs/smoke/`)
+- [ ] Full training (F3) → comparison (F4) → error analysis (F5) → report/slides

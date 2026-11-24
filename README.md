@@ -6,9 +6,9 @@ diagnostic superclasses **NORM, MI, STTC, CD, HYP**.
 
 > Course project. Not a medical device.
 
-**Status:** data pipeline and label construction complete and verified; model
-training in progress. See `docs/00_OBJECTIVE.md` for the restated objective and
-`docs/02_DEVELOPMENT_PLAN.md` for the roadmap.
+**Status:** data pipeline, labels, model, training and evaluation are implemented
+and verified end-to-end with a smoke run. The full training run is the next
+milestone. See `docs/00_OBJECTIVE.md` and `docs/02_DEVELOPMENT_PLAN.md`.
 
 ---
 
@@ -27,7 +27,7 @@ uv pip install -e . --no-build-isolation
 Verified versions: Python 3.12.16, torch 2.15.0+cpu, numpy 2.5.5, pandas 3.1.1,
 scikit-learn 1.9.1, scipy 1.18.1, wfdb 5.2.0, matplotlib, PyYAML.
 
-Tests: `pytest -q` → 19 passed.
+Tests: `pytest -q` → 33 passed.
 
 ---
 
@@ -119,14 +119,19 @@ ptbxl-ecg prepare
 
 # smoke test
 ptbxl-ecg prepare --limit 64 --no-cache
+
+# train (writes runs/<name>/)
+ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
+
+# evaluate: thresholds from validation, metrics and figures for val + test
+ptbxl-ecg evaluate --run runs/resnet1d_base
 ```
 
-Planned (next phase):
+Fast smoke run (about 15 s):
 
 ```bash
-ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
-ptbxl-ecg evaluate --run runs/resnet1d_base
-ptbxl-ecg analyze-errors --run runs/resnet1d_base --n 5
+ptbxl-ecg train --limit 1024 --epochs 2 --run-name smoke
+ptbxl-ecg evaluate --run runs/smoke
 ```
 
 ---
@@ -139,9 +144,13 @@ docs/               objective, requirements, plan, architecture, evaluation, ADR
 src/ptbxl_ecg/
   core/             config, paths, logging, seeding, constants
   domain/           labels, splits, metrics (pure, unit-tested)
-  data/             metadata, preprocessing, cache, statistics
-  cli/              check-data, prepare
-tests/              labels, splits, metrics, preprocessing
+  data/             metadata, preprocessing, cache, dataset, statistics
+  models/           ResNet1D + registry
+  training/         losses, training loop, run provenance
+  evaluation/       thresholds, metrics, predictions, figures
+  inference.py      shared sigmoid/prediction helper
+  cli/              check-data, prepare, train, evaluate
+tests/              labels, splits, metrics, preprocessing, model, dataset, losses
 data/               raw dataset + processed cache (git-ignored)
 runs/               per-experiment artifacts (git-ignored)
 ```
@@ -150,8 +159,17 @@ runs/               per-experiment artifacts (git-ignored)
 
 ## 7. Results
 
-Not available yet: the training phase is the next milestone. All reported numbers
-will be generated into `runs/<run>/metrics_*.csv` and quoted from there.
+**Smoke run only** (1,024 training records, 2 epochs) — this validates the
+pipeline, it is **not** the reported result and must not appear in the report as
+a model performance claim. Test split, thresholds tuned on validation:
+
+| | AUROC | AUPRC | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|
+| macro | 0.851 | 0.675 | 0.593 | 0.698 | 0.640 |
+| micro | 0.847 | 0.692 | 0.622 | 0.743 | 0.677 |
+
+The full model is trained with `configs/base.yaml` on 17,084 records; its metrics
+replace this table and are quoted from `runs/<run>/metrics_test.csv`.
 
 ---
 
