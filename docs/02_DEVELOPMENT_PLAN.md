@@ -1,0 +1,157 @@
+# 02 — Development plan
+
+**Version:** 1.1 · **Date:** 2026-11-24 (F0–F1 partially completed ahead of schedule)
+
+## 0. Strategy
+
+Build a **minimum vertical slice** first (data → labels → split → small model →
+real metrics in a CSV), then improve. Reasons:
+
+- 40 % of the grade is code, and 10 of those points are "loading and labels".
+- A complete pipeline early avoids the classic "perfect notebook, nothing reproducible".
+- The report and slides are written **from artifacts** (`runs/*/metrics_*.csv`), not memory.
+
+Working rules:
+
+1. Nothing is done unless it can be repeated with a README command.
+2. Every phase ends with a verifiable **gate**; no moving on with a red gate.
+3. Numbers are frozen when F3 closes and never touched again.
+4. Compute budget: CPU-only, one training run ≤ 3 h. If an experiment exceeds it,
+   shrink the model, never the evaluation.
+
+---
+
+## 1. Phases
+
+Effort in person-days of part-time work (≈ 4–5 effective hours).
+
+### F0 — Environment and skeleton · 0.5 d — **DONE**
+
+| | |
+|---|---|
+| Result | Python 3.12.16 venv, torch 2.15.0+cpu, numpy 2.5.5, pandas 3.1.1, sklearn 1.9.1, wfdb 5.2.0 |
+| Result | `requirements.txt` frozen, modular package installed editable, `ptbxl-ecg` entry point |
+| Gate G0 | `pytest -q` green from a clean shell · **passed (19 tests)** |
+
+### F1 — Data, labels, statistics · 1.0 d — **DONE**
+
+| | |
+|---|---|
+| Result | Dataset v1.0.3 extracted, CRC verified, 21,799 `.hea` present |
+| Result | `labels.csv` (21,388 rows), splits 17,084 / 2,146 / 2,158, 0 shared patients |
+| Result | Task 1 tables in `data/processed/stats/` |
+| Gate G1 | Label counts match the published PTB-XL distribution · **passed** |
+| Gate G1 | NORM most frequent, HYP least frequent, 24 % multi-label · **passed** |
+
+### F1b — Waveform cache · 0.3 d — **IN PROGRESS**
+
+- 21,388 records → `X_{split}.npy` float32 `(n, 12, 1000)`, filtered 0.5–40 Hz.
+- `norm_stats.json` computed from train, `cache_manifest.json` with MD5 fingerprint.
+- Gate: `X_train.shape == (17084, 12, 1000)` and no NaNs in a random sample.
+
+### F2 — Baseline end-to-end · 1.5 d
+
+| | |
+|---|---|
+| Tasks | `dataset.py` with augmentation hooks; `ResNet1D` (0.3–1.5 M params); `train.py` with BCEWithLogits, AdamW, cosine schedule, early stopping on `val_auroc_macro`; `evaluate.py` writing CSVs |
+| Gate G2 | `runs/smoke/` produced with `--limit 64 --epochs 2`; `metrics_test.csv` has 5 + macro + micro rows |
+| Risk | Overfitting the pipeline to the data; keep `--limit` for fast loops |
+
+### F3 — Real training and thresholds · 1.5–2 d
+
+| | |
+|---|---|
+| Tasks | 25–40 epochs; measure s/epoch; freeze `best.pt`; sweep per-class thresholds on **validation**; evaluate test **once** |
+| Gate G3 | `metrics_test.csv` complete; macro AUROC in a plausible range (≈ 0.88–0.94); if < 0.85, inspect labels/split before touching the model |
+| Risk | CPU time; reduce channels/epochs, not evaluation |
+
+### F4 — Comparison experiment · 1.0 d
+
+| | |
+|---|---|
+| Tasks | Rerun with `pos_weight: auto` only; same split, seed, budget |
+| Gate G4 | `comparison.csv` with Δ per class and Δ macro/micro; conclusion in 3 sentences |
+| Risk | Time sink; first thing to cut |
+
+### F5 — Error analysis and figures · 1.0 d
+
+| | |
+|---|---|
+| Tasks | ≥ 5 diverse errors (FN and FP, several classes); 12-lead plots; confusion matrices; ROC/PR curves |
+| Gate G5 | Each case has `ecg_id`, true label, probability, threshold, error type, hypothesis and figure |
+
+### F6 — Word report · 2.0 d
+
+| | |
+|---|---|
+| Gate G6 | Every number traceable to a CSV/JSON; 6–10 body pages; uniform table format; no terminal screenshots |
+
+### F7 — Slides and rehearsal · 1.0 d
+
+| | |
+|---|---|
+| Gate G7 | 8–12 slides; rehearsal ≤ 10 min; numbers identical to the report |
+
+### F8 — Packaging · 0.5 d
+
+| | |
+|---|---|
+| Gate G8 | Checklist in `07_DELIVERABLES.md` 100 % ticked; README verified in a clean venv |
+
+---
+
+## 2. Calendar
+
+| Day | Block | Milestone |
+|---|---|---|
+| 1 | F0 + download | **M0: environment ready** *(done)* |
+| 2 | F1 labels, splits, stats, tests | **M1: dataset and labels verified** *(done)* |
+| 3–4 | F1b cache + F2 pipeline with 2 epochs | **M2: reproducible baseline with real metrics** |
+| 5–6 | F3 real training + thresholds | M3a: final model |
+| 7 | F4 comparison | M3b: comparison table |
+| 8 | F5 errors + figures | **M3: results frozen** |
+| 9–10 | F6 report | M4a: `.docx` |
+| 11–12 | F7 slides + rehearsal | M4b: `.pptx` |
+| 13 | F8 packaging and verification | **M5: submission** |
+| 14 | Buffer | — |
+
+If the real deadline is shorter, apply the cut order in `03_PRIORITIES.md` §5.
+
+---
+
+## 3. Critical path
+
+```
+F0 → F1 → F1b → F2 → F3 → F5 → F6 → F7 → F8
+                     ↘ F4 ↗
+```
+
+- **Blocks everything:** F1 (labels/splits). An error there invalidates the report.
+- **Parallelisable with writing:** F5 (figures) while drafting F6.
+- **Blocks nothing:** F4, therefore the first to cut.
+
+---
+
+## 4. Definition of done (global)
+
+An artifact is finished when:
+
+1. It is produced by a command documented in the README, from a clean checkout.
+2. Its output exists in `runs/` with a timestamp.
+3. It is covered by a test or a verifiable gate.
+4. If it appears in the report/slides, the number matches exactly.
+
+---
+
+## 5. Time-risk playbook
+
+| Signal | Immediate action |
+|---|---|
+| F1 > 1.5 d | Use 100 Hz only; cache and move on; no 500 Hz exploration |
+| F2 not end-to-end by day 4 | 4 convolutional blocks; `--limit` to debug |
+| F3 > 3 h per run | 20 epochs, half the channels, larger batch |
+| Day 8 without frozen results | Freeze what exists, move to the report; drop F4 |
+| Day 10 without a report draft | Write the mandatory structure with available numbers, fill later |
+
+**Never cut:** leakage audit, per-class + macro/micro metrics, ≥ 5 error cases,
+numeric consistency. These are explicit rubric points.

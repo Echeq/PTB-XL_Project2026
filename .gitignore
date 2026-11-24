@@ -1,0 +1,21 @@
+# Data — never committed
+data/
+!data/README.md
+
+# Training artifacts
+runs/
+*.zip
+*.npy
+*.pt
+*.ckpt
+
+# Environments
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# Reports drafts
+~$*.docx
+~$*.pptx

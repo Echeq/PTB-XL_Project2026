@@ -1,0 +1,52 @@
+# Project configuration (single source of truth for a run).
+# Defaults live in src/ptbxl_ecg/core/config.py; anything here overrides them.
+
+project:
+  name: resnet1d_base
+  seed: 42
+
+paths:
+  # Absolute path is resolved from the repo root when relative.
+  data_root: data/raw/ptb-xl/1.0.3
+  processed_dir: data/processed
+  runs_dir: runs
+
+data:
+  sampling_rate: 100
+  duration_s: 10
+  n_leads: 12
+  bandpass: [0.5, 40.0] # set to null to disable
+  filter_order: 3
+  exclude_without_diagnostic: true
+  cache_dtype: float32
+
+model:
+  name: resnet1d
+  base_channels: 32
+  blocks: [1, 1, 1, 1]
+  kernel_size: 7
+  dropout: 0.3
+
+train:
+  batch_size: 64
+  epochs: 40
+  lr: 0.001
+  weight_decay: 0.0001
+  optimizer: adamw
+  scheduler: cosine
+  early_stopping_patience: 8
+  monitor: val_auroc_macro
+  num_workers: 2
+  loss:
+    pos_weight: null
+  augment:
+    gaussian_sigma: 0.0
+    max_shift: 0
+    lead_dropout: 0.0
+
+eval:
+  threshold:
+    method: per_class_f1
+    low: 0.05
+    high: 0.95
+    step: 0.01
