@@ -73,21 +73,20 @@ MedicalAI/
 └── reports/                      # figures/tables extracted for the report
 ```
 
-**Next modules (planned, same boundaries):**
+**Implemented after the skeleton (same boundaries):**
 
 ```
 ├── models/
 │   ├── registry.py               # build_model(cfg)
-│   └── resnet1d.py
+│   └── resnet1d.py               # 359,749 parameters at base_channels=32
 ├── training/
-│   ├── losses.py                 # BCEWithLogits + pos_weight
-│   └── engine.py                 # loop, early stopping, checkpoints
+│   ├── losses.py                 # BCEWithLogits + pos_weight: auto
+│   └── engine.py                 # loop, early stopping, checkpoints, provenance
 ├── evaluation/
-│   ├── thresholds.py             # tuning on val, JSON I/O
-│   ├── evaluator.py              # metrics + preds CSVs
-│   └── figures.py                # ROC/PR/CM plots
-└── analysis/
-    └── errors.py                 # case selection + 12-lead plots
+│   ├── evaluator.py              # thresholds on val, metrics + preds CSVs, figures
+│   └── figures.py                # ROC/PR/confusion/curves/distribution
+├── inference.py                  # shared predict_probs(model, loader)
+└── analysis/                     # planned: errors.py (F5)
 ```
 
 ---
@@ -182,14 +181,13 @@ is the safety net for consistency between code, report and slides.
 ptbxl-ecg check-data --sample 500        # verify the dataset tree
 ptbxl-ecg prepare                        # labels, splits, stats, cache
 ptbxl-ecg prepare --no-cache             # labels and stats only
-ptbxl-ecg prepare --limit 64             # smoke test on 64 records/split
+ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
+ptbxl-ecg evaluate --run runs/resnet1d_base
 ```
 
 Planned:
 
 ```bash
-ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
-ptbxl-ecg evaluate --run runs/resnet1d_base
 ptbxl-ecg analyze-errors --run runs/resnet1d_base --n 5
 ptbxl-ecg compare --runs runs/resnet1d_base runs/resnet1d_weighted
 ```

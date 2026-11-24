@@ -49,13 +49,15 @@ Effort in person-days of part-time work (≈ 4–5 effective hours).
 - `norm_stats.json` computed from train, `cache_manifest.json` with MD5 fingerprint.
 - Gate: `X_train.shape == (17084, 12, 1000)` and no NaNs in a random sample.
 
-### F2 — Baseline end-to-end · 1.5 d
+### F2 — Baseline end-to-end · 1.5 d — **DONE**
 
 | | |
 |---|---|
-| Tasks | `dataset.py` with augmentation hooks; `ResNet1D` (0.3–1.5 M params); `train.py` with BCEWithLogits, AdamW, cosine schedule, early stopping on `val_auroc_macro`; `evaluate.py` writing CSVs |
-| Gate G2 | `runs/smoke/` produced with `--limit 64 --epochs 2`; `metrics_test.csv` has 5 + macro + micro rows |
-| Risk | Overfitting the pipeline to the data; keep `--limit` for fast loops |
+| Result | `ECGDataset` (train-only normalisation, augmentation hooks), `ResNet1D` (359,749 params), `BCEWithLogitsLoss`, AdamW + cosine, early stopping, run provenance |
+| Result | `ptbxl-ecg train` / `ptbxl-ecg evaluate` write every artifact in `runs/<name>/` |
+| Measured (smoke, 1,024 records, 2 epochs) | 4.1 s/epoch, val macro AUROC 0.866, test macro AUROC 0.851 |
+| Gate G2 | **passed**: metrics CSV has 5 class rows + macro + micro; figures generated |
+| Extrapolation | 17,084 records ≈ 70 s/epoch ⇒ 40 epochs ≈ 45–60 min on this CPU |
 
 ### F3 — Real training and thresholds · 1.5–2 d
 

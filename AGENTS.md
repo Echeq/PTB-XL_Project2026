@@ -3,7 +3,8 @@
 ## Repository state
 - Contains the Chinese assignment brief `PTB-XL_ECG多标签分类课程作业任务书.docx` and its English translation `docs/PTB-XL_ECG_MultiLabel_Classification_Assignment.md`.
 - `docs/README.md` indexes the working documentation (all in English): objective, requirements, plan, priorities, architecture/data contracts, label construction, evaluation protocol, deliverables checklist, ADRs/risks, and setup commands. Read those before writing code, and keep them consistent with what you build.
-- Implemented: installable package `src/ptbxl_ecg/` (core, domain, data, cli), CLI `ptbxl-ecg` (`check-data`, `prepare`), 19 passing tests, `requirements.txt`, YAML configs.
+- Implemented: installable package `src/ptbxl_ecg/` (core, domain, data, models, training, evaluation, cli), CLI `ptbxl-ecg` (`check-data`, `prepare`, `train`, `evaluate`), 33 passing tests, `requirements.txt`, YAML configs.
+- A verified end-to-end smoke run exists at `runs/smoke/` (1,024 records, 2 epochs). It validates the pipeline only; it is not a reportable result.
 - The PTB-XL v1.0.3 dataset is already downloaded at `data/raw/ptb-xl/1.0.3/` and is git-ignored. `data/processed/` holds `labels.csv`, `X/Y/meta_*.npy`, `norm_stats.json`, `cache_manifest.json`, and `stats/`. Recreate with `ptbxl-ecg prepare`.
 - Stack: Python 3.12 venv (`.venv`, created with `uv`; system Python 3.14 has no PyTorch wheels), CPU-only (no GPU), torch 2.15.0+cpu.
 - **Project language is English** for code, identifiers, docstrings, docs, README and commit messages (ADR-010 in `docs/08_DECISIONS_AND_RISKS.md`).

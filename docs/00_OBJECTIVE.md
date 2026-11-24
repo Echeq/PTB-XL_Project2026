@@ -73,8 +73,9 @@ sweeps, manual label cleaning, pre-trained weights.
 | Modular monolith skeleton | done |
 | Labels, splits, metrics, preprocessing | done, 19 unit tests green |
 | Task 1 statistics (real numbers) | done |
-| Waveform cache (21,388 records) | running |
-| Model, training loop, evaluation, error analysis | next |
+| Waveform cache (21,388 records) | done (152 s, 0 NaN) |
+| Dataset, model, training, evaluation | done — smoke run green (33 tests) |
+| Full training run (F3) | next |
 | Report, slides, packaging | pending |
 
 ## 7. Decision log pointer

@@ -13,7 +13,7 @@ from pathlib import Path
 from .. import __version__
 from ..core.config import Config
 from ..core.logging import setup_logging
-from . import check_data, prepare
+from . import check_data, evaluate, prepare, train
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,6 +47,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-cache", action="store_true", help="stop before reading waveforms"
     )
 
+    tr = subparsers.add_parser(
+        "train", parents=[common], help="train one run (writes runs/<name>/)"
+    )
+    tr.add_argument("--run-name", default=None, help="defaults to project.name")
+    tr.add_argument("--limit", type=int, default=None, help="use N records per split")
+    tr.add_argument("--epochs", type=int, default=None, help="override train.epochs")
+
+    ev = subparsers.add_parser(
+        "evaluate", parents=[common], help="metrics, thresholds and figures for a run"
+    )
+    ev.add_argument("--run", type=Path, required=True, help="path to runs/<name>")
+    ev.add_argument("--limit", type=int, default=None, help="use N records per split")
+
     return parser
 
 
@@ -71,6 +84,17 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "prepare":
             result = prepare.run(cfg, limit=args.limit, skip_cache=args.no_cache)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+
+        if args.command == "train":
+            run_name = args.run_name or str(cfg.get("project.name"))
+            result = train.run(cfg, run_name, limit=args.limit, epochs=args.epochs)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+
+        if args.command == "evaluate":
+            result = evaluate.run(args.run, limit=args.limit)
             print(json.dumps(result, indent=2, default=str))
             return 0
 
