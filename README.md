@@ -159,17 +159,37 @@ runs/               per-experiment artifacts (git-ignored)
 
 ## 7. Results
 
-**Smoke run only** (1,024 training records, 2 epochs) — this validates the
-pipeline, it is **not** the reported result and must not appear in the report as
-a model performance claim. Test split, thresholds tuned on validation:
+Test split (fold 10), thresholds selected per class on validation (fold 9) and
+applied unchanged. Numbers are read from `runs/resnet1d_base/metrics_test.csv`.
 
-| | AUROC | AUPRC | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|
-| macro | 0.851 | 0.675 | 0.593 | 0.698 | 0.640 |
-| micro | 0.847 | 0.692 | 0.622 | 0.743 | 0.677 |
+| Label | AUROC | AUPRC | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|---:|---:|
+| NORM | 0.9411 | 0.9179 | 0.8192 | 0.9034 | 0.8593 | 963 |
+| MI | 0.9078 | 0.7885 | 0.7024 | 0.7036 | 0.7030 | 550 |
+| STTC | 0.9314 | 0.8212 | 0.7562 | 0.7562 | 0.7562 | 521 |
+| CD | 0.9016 | 0.8200 | 0.7671 | 0.6774 | 0.7195 | 496 |
+| HYP | 0.8961 | 0.6562 | 0.5541 | 0.6450 | 0.5961 | 262 |
+| **macro** | **0.9156** | **0.8008** | 0.7198 | 0.7372 | **0.7268** | 2792 |
+| **micro** | 0.9285 | 0.8432 | 0.7494 | 0.7722 | 0.7606 | 2792 |
 
-The full model is trained with `configs/base.yaml` on 17,084 records; its metrics
-replace this table and are quoted from `runs/<run>/metrics_test.csv`.
+Comparison with class weighting (`pos_weight`), identical data, seed and budget:
+
+| | Baseline | Weighted | Δ |
+|---|---:|---:|---:|
+| macro F1 | 0.7268 | 0.7335 | +0.0067 |
+| HYP F1 | 0.5961 | 0.6330 | +0.0368 |
+| MI F1 | 0.7030 | 0.7122 | +0.0092 |
+| CD F1 | 0.7195 | 0.7096 | −0.0099 |
+| macro AUROC | 0.9156 | 0.9150 | −0.0006 |
+
+The weighting trades a little CD/STTC F1 for a clearly better HYP (the rarest
+class), leaving the ranking metric unchanged. 41.2 % of test records have at
+least one label error; errors are more frequent in records flagged with
+`extra_beats` (56.3 % vs 39.8 %) and `second_opinion` (51.5 % vs 40.9 %), which
+supports annotation/ambiguity as a main source of residual error.
+
+> A smoke run (`runs/smoke`, 1,024 records, 2 epochs) exists only to validate the
+> pipeline and is excluded from the report and the submission package.
 
 ---
 

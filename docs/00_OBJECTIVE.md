@@ -75,8 +75,10 @@ sweeps, manual label cleaning, pre-trained weights.
 | Task 1 statistics (real numbers) | done |
 | Waveform cache (21,388 records) | done (152 s, 0 NaN) |
 | Dataset, model, training, evaluation | done — smoke run green (33 tests) |
-| Full training run (F3) | next |
-| Report, slides, packaging | pending |
+| Full training run (F3) | done — test macro AUROC 0.9156, F1 0.7268 |
+| Comparison experiment (F4) | done — weighted macro F1 0.7335 (+0.0067), HYP +0.0368 |
+| Error analysis (F5) | done — 41.2 % of test records with ≥1 error; 5 cases; quality cross-tab |
+| Report, slides, packaging | done — 10-page `.docx`, 11 slides, 8.6 MB zip |
 
 ## 7. Decision log pointer
 

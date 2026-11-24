@@ -59,46 +59,51 @@ Effort in person-days of part-time work (≈ 4–5 effective hours).
 | Gate G2 | **passed**: metrics CSV has 5 class rows + macro + micro; figures generated |
 | Extrapolation | 17,084 records ≈ 70 s/epoch ⇒ 40 epochs ≈ 45–60 min on this CPU |
 
-### F3 — Real training and thresholds · 1.5–2 d
+### F3 — Real training and thresholds · 1.5–2 d — **DONE**
 
 | | |
 |---|---|
-| Tasks | 25–40 epochs; measure s/epoch; freeze `best.pt`; sweep per-class thresholds on **validation**; evaluate test **once** |
-| Gate G3 | `metrics_test.csv` complete; macro AUROC in a plausible range (≈ 0.88–0.94); if < 0.85, inspect labels/split before touching the model |
-| Risk | CPU time; reduce channels/epochs, not evaluation |
+| Result | Baseline `runs/resnet1d_base`: best epoch 4, early stop at 12, 33.5 s/epoch |
+| Result | Test macro AUROC 0.9156 · AUPRC 0.8008 · F1 0.7268; micro F1 0.7606 |
+| Gate G3 | **passed**: per-class metrics complete, thresholds from val (`NORM 0.48, MI 0.40, STTC 0.43, CD 0.40, HYP 0.17`), test evaluated once |
+| Observation | Validation AUROC peaks at epoch 4 and declines afterwards → the model overfits quickly at lr 1e-3; a lower learning rate or stronger augmentation is the first refinement candidate |
 
-### F4 — Comparison experiment · 1.0 d
-
-| | |
-|---|---|
-| Tasks | Rerun with `pos_weight: auto` only; same split, seed, budget |
-| Gate G4 | `comparison.csv` with Δ per class and Δ macro/micro; conclusion in 3 sentences |
-| Risk | Time sink; first thing to cut |
-
-### F5 — Error analysis and figures · 1.0 d
+### F4 — Comparison experiment · 1.0 d — **DONE**
 
 | | |
 |---|---|
-| Tasks | ≥ 5 diverse errors (FN and FP, several classes); 12-lead plots; confusion matrices; ROC/PR curves |
-| Gate G5 | Each case has `ecg_id`, true label, probability, threshold, error type, hypothesis and figure |
+| Result | `runs/resnet1d_weighted` (only `loss.pos_weight: auto` differs): macro F1 0.7335 vs 0.7268 baseline |
+| Finding | HYP F1 +0.0368 and MI F1 +0.0092, CD −0.0099, STTC −0.0036; macro AUROC unchanged (−0.0006) |
+| Gate G4 | **passed**: same split, seed and budget; `reports/comparison.csv` with per-class deltas |
 
-### F6 — Word report · 2.0 d
-
-| | |
-|---|---|
-| Gate G6 | Every number traceable to a CSV/JSON; 6–10 body pages; uniform table format; no terminal screenshots |
-
-### F7 — Slides and rehearsal · 1.0 d
+### F5 — Error analysis and figures · 1.0 d — **DONE**
 
 | | |
 |---|---|
-| Gate G7 | 8–12 slides; rehearsal ≤ 10 min; numbers identical to the report |
+| Result | `runs/resnet1d_base/errors/`: 890/2,158 test records with ≥1 error (41.2 %), 5 case cards with 12-lead plots |
+| Result | Quality cross-tab: `extra_beats` 56.3 % vs 39.8 % error rate, `second_opinion` 51.5 % vs 40.9 % |
+| Gate G5 | **passed**: each case has id, truth, prediction, probabilities, threshold, hypothesis and figure |
 
-### F8 — Packaging · 0.5 d
+### F6 — Word report · 2.0 d — **DONE**
 
 | | |
 |---|---|
-| Gate G8 | Checklist in `07_DELIVERABLES.md` 100 % ticked; README verified in a clean venv |
+| Result | `01_实验报告.docx`: 10 pages total, ~8 body pages, 7 tables, 6 figures |
+| Gate G6 | **passed**: every number generated from `reports/report_data.json` (no hand-typed values) |
+
+### F7 — Slides and rehearsal · 1.0 d — **DONE**
+
+| | |
+|---|---|
+| Result | `02_汇报PPT.pptx`: 11 slides, 16:9, figures and tables generated from the same payload |
+| Gate G7 | numbers identical to the report; rehearsal still pending |
+
+### F8 — Packaging · 0.5 d — **DONE (with placeholders)**
+
+| | |
+|---|---|
+| Result | `dist/CLASS_ID_NAME_PTBXL_ECG多标签分类.zip`, 8.6 MB, no raw data, no smoke run |
+| Pending | replace `CLASS`, `ID`, `NAME` and `Student Name` with the real values, then rebuild |
 
 ---
 
