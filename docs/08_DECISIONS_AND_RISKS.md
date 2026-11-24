@@ -95,6 +95,18 @@ delete history. Update the affected documents in the same commit.
 - **Consequences:** the report can state "N rhythm/form codes ignored, 0 unmapped
   codes", which is auditable. Both counters are in `label_build_report.json`.
 
+### ADR-013 — Accept early stopping at epoch 12 for the baseline
+
+- **Context:** validation macro AUROC peaks at epoch 4 and declines afterwards
+  (0.9216 → 0.9085 by epoch 11), while training loss keeps falling from 0.345 to
+  0.148. The model overfits quickly at lr 1e-3 with 17k records.
+- **Decision:** keep the epoch-4 checkpoint as the baseline and report the
+  behaviour; do not re-tune mid-project.
+- **Consequences:** the baseline is honest and reproducible, but leaves
+  performance on the table. The refinement phase (lower lr, stronger
+  augmentation, early-stopping patience on AUPRC) is the first candidate
+  improvement and must be reported as a separate run, not as a replacement.
+
 ---
 
 ## 2. Risk register
@@ -139,3 +151,4 @@ Probability / impact: H = high, M = medium, L = low.
 |---|---|---|
 | 2026-11-23 | Initial planning documentation (Spanish) | all |
 | 2026-11-24 | Documentation rewritten in English; objective restated with measured data; ADR-010…012 added; dataset and environment completed | all |
+| 2026-11-24 | Full pipeline completed: baseline and weighted runs evaluated, 5 error cases, report and slides generated, submission zip built; ADR-013 added | 00, 02, 07, 08 |

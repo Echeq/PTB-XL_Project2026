@@ -13,7 +13,17 @@ from pathlib import Path
 from .. import __version__
 from ..core.config import Config
 from ..core.logging import setup_logging
-from . import check_data, evaluate, prepare, train
+from . import (
+    analyze_errors,
+    build_documents,
+    check_data,
+    compare,
+    evaluate,
+    package,
+    prepare,
+    report_assets,
+    train,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +70,50 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--run", type=Path, required=True, help="path to runs/<name>")
     ev.add_argument("--limit", type=int, default=None, help="use N records per split")
 
+    err = subparsers.add_parser(
+        "analyze-errors", parents=[common], help="select and document error cases"
+    )
+    err.add_argument("--run", type=Path, required=True)
+    err.add_argument("--n", type=int, default=5, help="number of cases (>=5)")
+
+    cmp_parser = subparsers.add_parser(
+        "compare", parents=[common], help="compare test metrics of evaluated runs"
+    )
+    cmp_parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    cmp_parser.add_argument("--out", type=Path, default=None)
+
+    assets = subparsers.add_parser(
+        "report-assets", parents=[common], help="collect tables and figures for the report"
+    )
+    assets.add_argument("--run", type=Path, required=True)
+    assets.add_argument("--comparison", type=Path, nargs="*", default=None)
+
+    doc = subparsers.add_parser(
+        "build-report", parents=[common], help="generate the Word report"
+    )
+    doc.add_argument("--run", type=Path, required=True)
+    doc.add_argument("--out", type=Path, default=Path("01_实验报告.docx"))
+    doc.add_argument("--author", default="Student Name")
+    doc.add_argument("--student-id", default="Student ID")
+
+    ppt = subparsers.add_parser(
+        "build-slides", parents=[common], help="generate the slide deck"
+    )
+    ppt.add_argument("--run", type=Path, required=True)
+    ppt.add_argument("--out", type=Path, default=Path("02_汇报PPT.pptx"))
+    ppt.add_argument("--author", default="Student Name")
+    ppt.add_argument("--student-id", default="Student ID")
+
+    pkg = subparsers.add_parser(
+        "package", parents=[common], help="build the submission zip"
+    )
+    pkg.add_argument("--report", type=Path, required=True)
+    pkg.add_argument("--slides", type=Path, required=True)
+    pkg.add_argument("--out-dir", type=Path, default=Path("dist"))
+    pkg.add_argument("--class-name", default="CLASS")
+    pkg.add_argument("--student-id", "--id", dest="student_id", default="ID")
+    pkg.add_argument("--name", default="NAME")
+
     return parser
 
 
@@ -96,6 +150,47 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "evaluate":
             result = evaluate.run(args.run, limit=args.limit)
             print(json.dumps(result, indent=2, default=str))
+            return 0
+
+        if args.command == "analyze-errors":
+            result = analyze_errors.run(args.run, n=args.n)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+
+        if args.command == "compare":
+            result = compare.run(args.runs, out=args.out)
+            print(json.dumps(result["delta_macro_f1"], indent=2, default=str))
+            return 0
+
+        if args.command == "report-assets":
+            result = report_assets.run(args.run, comparison=args.comparison)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+
+        if args.command == "build-report":
+            result = build_documents.report(
+                args.run, args.out, author=args.author, student_id=args.student_id
+            )
+            print(json.dumps(result, indent=2))
+            return 0
+
+        if args.command == "build-slides":
+            result = build_documents.slides(
+                args.run, args.out, author=args.author, student_id=args.student_id
+            )
+            print(json.dumps(result, indent=2))
+            return 0
+
+        if args.command == "package":
+            result = package.run(
+                report=args.report,
+                slides=args.slides,
+                out_dir=args.out_dir,
+                class_name=args.class_name,
+                student_id=args.student_id,
+                name=args.name,
+            )
+            print(json.dumps(result, indent=2))
             return 0
 
     except KeyboardInterrupt:

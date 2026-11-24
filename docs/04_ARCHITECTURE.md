@@ -85,8 +85,18 @@ MedicalAI/
 ├── evaluation/
 │   ├── evaluator.py              # thresholds on val, metrics + preds CSVs, figures
 │   └── figures.py                # ROC/PR/confusion/curves/distribution
+├── analysis/
+│   ├── errors.py                 # case selection, 12-lead plots, quality cross-tab
+│   └── compare.py                # baseline vs experiment tables
+├── reporting/
+│   ├── assets.py                 # collects tables/figures into reports/
+│   ├── build_docx.py             # Word report generator
+│   ├── build_pptx.py             # slide deck generator
+│   └── package.py                # submission zip with the required name
 ├── inference.py                  # shared predict_probs(model, loader)
-└── analysis/                     # planned: errors.py (F5)
+└── cli/                          # check-data, prepare, train, evaluate,
+                                  # analyze-errors, compare, report-assets,
+                                  # build-report, build-slides, package
 ```
 
 ---
@@ -189,7 +199,12 @@ Planned:
 
 ```bash
 ptbxl-ecg analyze-errors --run runs/resnet1d_base --n 5
-ptbxl-ecg compare --runs runs/resnet1d_base runs/resnet1d_weighted
+ptbxl-ecg compare --runs runs/resnet1d_base runs/resnet1d_weighted --out reports/comparison.csv
+ptbxl-ecg report-assets --run runs/resnet1d_base --comparison runs/resnet1d_base runs/resnet1d_weighted
+ptbxl-ecg build-report --run runs/resnet1d_base --out 01_实验报告.docx --author "..." --student-id "..."
+ptbxl-ecg build-slides --run runs/resnet1d_base --out 02_汇报PPT.pptx
+ptbxl-ecg package --report 01_实验报告.docx --slides 02_汇报PPT.pptx \
+  --class-name CLASS --student-id ID --name NAME
 ```
 
 Transversal flags: `--config`, `--data-root`, `--limit`, `--log-level`.

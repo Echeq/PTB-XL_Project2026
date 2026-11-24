@@ -153,6 +153,18 @@ ptbxl-ecg prepare --limit 64 --no-cache
 ptbxl-ecg train --limit 64 --epochs 1 --run-name smoke_check
 ptbxl-ecg evaluate --run runs/smoke_check
 
+# 4. Full pipeline (the artifacts quoted in the report)
+ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
+ptbxl-ecg evaluate --run runs/resnet1d_base
+ptbxl-ecg analyze-errors --run runs/resnet1d_base --n 5
+ptbxl-ecg compare --runs runs/resnet1d_base runs/resnet1d_weighted --out reports/comparison.csv
+ptbxl-ecg report-assets --run runs/resnet1d_base \
+  --comparison runs/resnet1d_base runs/resnet1d_weighted
+ptbxl-ecg build-report --run runs/resnet1d_base --out 01_实验报告.docx
+ptbxl-ecg build-slides --run runs/resnet1d_base --out 02_汇报PPT.pptx
+ptbxl-ecg package --report 01_实验报告.docx --slides 02_汇报PPT.pptx \
+  --class-name CLASS --student-id ID --name NAME
+
 # 4. Leakage audit
 cat data/processed/stats/split_audit.json
 
