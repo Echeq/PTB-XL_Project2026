@@ -66,6 +66,15 @@ def build_report_assets(
     figures_dir.mkdir(parents=True, exist_ok=True)
 
     payload: dict[str, object] = {"run": run_dir.name}
+    payload["hyperparameters"] = {
+        "optimizer": cfg.get("train.optimizer"),
+        "lr": cfg.get("train.lr"),
+        "weight_decay": cfg.get("train.weight_decay"),
+        "batch_size": cfg.get("train.batch_size"),
+        "epochs": cfg.get("train.epochs"),
+        "patience": cfg.get("train.early_stopping_patience"),
+        "scheduler": cfg.get("train.scheduler"),
+    }
 
     # Figures (kept per run so two experiments do not overwrite each other).
     run_figures = run_dir / "figures"

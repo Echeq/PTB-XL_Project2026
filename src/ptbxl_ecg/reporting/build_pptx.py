@@ -94,6 +94,7 @@ def build_pptx(
     dataset = (payload.get("dataset_stats") or [{}])[0]
     build_report = payload.get("label_build_report", {})
     train = payload.get("train_summary", {})
+    hyper = payload.get("hyperparameters", {})
     threshold_payload = payload.get("thresholds", {})
     thresholds = threshold_payload.get("thresholds", [])
     summary = payload.get("metrics_summary", {})
@@ -256,7 +257,9 @@ def build_pptx(
             "4 residual stages: 32 → 64 → 128 → 128 channels",
             "Global average pooling → dropout → linear(5)",
             "Logits + BCEWithLogits (no sigmoid in the model)",
-            "Chosen for CPU: 40 epochs in under an hour",
+            f"Chosen for CPU: up to {int(hyper.get('epochs', 40))} epochs · early stopping → "
+            f"{int(train.get('epochs_run', 12))} epochs in practice "
+            f"(~{round(int(train.get('epochs_run', 12)) * float(train.get('seconds_per_epoch', 0)) / 60)} min CPU)",
         ],
     )
 
@@ -265,9 +268,10 @@ def build_pptx(
     _bullets(
         slide,
         [
-            f"AdamW · lr {_f(train.get('lr', 0), 4)} · weight decay {_f(train.get('weight_decay', 0), 4)}",
-            f"Batch {int(train.get('batch_size', 0))} · up to {int(train.get('epochs_max', 0))} epochs · "
-            f"cosine decay · patience {int(train.get('patience', 0))}",
+            f"{str(hyper.get('optimizer', 'adamw')).title()} · lr {hyper.get('lr', 0.001)} · "
+            f"weight decay {hyper.get('weight_decay', 0.0001)}",
+            f"Batch {hyper.get('batch_size', 64)} · up to {hyper.get('epochs', 40)} epochs · "
+            f"cosine decay · patience {hyper.get('patience', 8)}",
             "Checkpoint on validation macro AUROC",
             "Thresholds: per class, F1-maximising, validation only",
             "Thresholds frozen, then applied once to test",
