@@ -213,3 +213,4 @@ Probability / impact: H = high, M = medium, L = low.
 | 2026-11-24 | Documentation rewritten in English; objective restated with measured data; ADR-010…012 added; dataset and environment completed | all |
 | 2026-11-24 | Full pipeline completed: baseline and weighted runs evaluated, 5 error cases, report and slides generated, submission zip built; ADR-013 added | 00, 02, 07, 08 |
 | 2026-12-01 | Innovation layer added: patient-level bootstrap CIs, seed aggregation, calibration (temperature scaling), saliency, SE-ResNet1D and focal-loss ablations; report rebuilt at 10 body pages, deck rebuilt at 12 slides; ADR-014…019 added; zip pending student data | 00, 02, 03, 04, 06, 07, 08 |
+| 2026-12-02 | Git history purged of `dist/` and `reports/` paths per user decision; pre-rewrite hashes are local provenance only | README, 08 |
