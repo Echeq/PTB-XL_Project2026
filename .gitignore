@@ -20,6 +20,10 @@ __pycache__/
 ~$*.docx
 ~$*.pptx
 
+# Deliverable binaries — never committed
+*.docx
+*.pptx
+
 # Build deliverables and generated report assets — never committed
 dist/
 reports/
