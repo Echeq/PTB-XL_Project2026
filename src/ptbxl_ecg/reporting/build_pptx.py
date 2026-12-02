@@ -148,6 +148,12 @@ def build_pptx(
     frame.paragraphs[0].font.size = Pt(20)
     frame.paragraphs[0].font.color.rgb = TEXT
 
+    box = slide.shapes.add_textbox(Inches(0.9), Inches(5.0), Inches(11.5), Inches(0.6))
+    frame = box.text_frame
+    frame.text = "Medical AI — Course Project"
+    frame.paragraphs[0].font.size = Pt(20)
+    frame.paragraphs[0].font.color.rgb = TEXT
+
     box = slide.shapes.add_textbox(Inches(0.9), Inches(5.6), Inches(11.5), Inches(1.0))
     frame = box.text_frame
     frame.text = f"{author} — {student_id} · {date.today().isoformat()}"
