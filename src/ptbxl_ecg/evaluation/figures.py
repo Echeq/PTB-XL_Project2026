@@ -94,6 +94,48 @@ def training_curves(history_path: Path, path: Path) -> Path:
     return _save(fig, path)
 
 
+def reliability_diagram(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    path: Path,
+    n_bins: int = 10,
+    title: str | None = None,
+) -> Path:
+    """Per-class reliability diagram (calibration curve) with 10 equal-width bins.
+
+    Bars show the observed fraction of positives per bin at the bin's mean
+    predicted probability; the dashed diagonal marks perfect calibration.
+    This visualises confidence quality only — a monotone per-class transform
+    such as temperature scaling moves points along the curve but never
+    changes the ranking (and therefore not AUROC/AUPRC).
+    """
+    fig, axes = plt.subplots(1, len(LABELS), figsize=(3 * len(LABELS), 3.2))
+    bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
+    for index, label in enumerate(LABELS):
+        ax = axes[index]
+        centers, accuracies, counts = [], [], []
+        for b in range(n_bins):
+            mask = (y_prob[:, index] >= bin_edges[b]) & (y_prob[:, index] < bin_edges[b + 1])
+            if b == n_bins - 1:  # include p == 1.0 in the last bin
+                mask |= y_prob[:, index] == 1.0
+            count = int(mask.sum())
+            counts.append(count)
+            centers.append(0.5 * (bin_edges[b] + bin_edges[b + 1]))
+            accuracies.append(float(y_true[mask, index].mean()) if count else np.nan)
+        ax.bar(centers, counts, width=0.95 / n_bins, color=_COLORS[index], alpha=0.25)
+        ax.plot(centers, accuracies, "o-", color=_COLORS[index], markersize=4, linewidth=1.4)
+        ax.plot([0, 1], [0, 1], "k--", linewidth=0.8)
+        ax.set_title(label, fontsize=10)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_xlabel("Mean predicted probability", fontsize=8)
+        if index == 0:
+            ax.set_ylabel("Fraction of positives", fontsize=8)
+        ax.tick_params(labelsize=8)
+    fig.suptitle(title or "Reliability diagrams (bars = sample counts per bin)")
+    return _save(fig, path)
+
+
 def label_distribution(label_stats_path: Path, path: Path) -> Path:
     stats = pd.read_csv(label_stats_path)
     fig, ax = plt.subplots(figsize=(6, 3.6))

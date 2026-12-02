@@ -105,6 +105,14 @@ Effort in person-days of part-time work (≈ 4–5 effective hours).
 | Result | `dist/CLASS_ID_NAME_PTBXL_ECG多标签分类.zip`, 8.6 MB, no raw data, no smoke run |
 | Pending | replace `CLASS`, `ID`, `NAME` and `Student Name` with the real values, then rebuild |
 
+**Postscript (2026-12-01):** the innovation layer was executed after F8:
+seed aggregation and patient-level bootstrap CIs (`runs/statistics/`),
+calibration (`runs/*/calibration.json`), saliency maps, an SE-ResNet1D run
+(`runs/seresnet1d_base/`) and a focal-loss ablation (`runs/resnet1d_focal/`,
+plus `runs/resnet1d_seed43/` and `runs/resnet1d_seed44/`). Report and deck
+were rebuilt (10 body pages hard cap; 12 slides); the zip is still pending
+the student's class/ID/name.
+
 ---
 
 ## 2. Calendar

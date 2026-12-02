@@ -78,7 +78,8 @@ sweeps, manual label cleaning, pre-trained weights.
 | Full training run (F3) | done — test macro AUROC 0.9156, F1 0.7268 |
 | Comparison experiment (F4) | done — weighted macro F1 0.7335 (+0.0067), HYP +0.0368 |
 | Error analysis (F5) | done — 41.2 % of test records with ≥1 error; 5 cases; quality cross-tab |
-| Report, slides, packaging | done — 10-page `.docx`, 11 slides, 8.6 MB zip |
+| Report, slides, packaging | done — 10-page `.docx` (hard cap met), 12 slides, zip pending student class/ID/name |
+| Innovation layer | done — seeds, patient-level bootstrap CIs, calibration, saliency, SE-ResNet1D (364,859 params) and focal-loss ablation; 87 tests green |
 
 ## 7. Decision log pointer
 

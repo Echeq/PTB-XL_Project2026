@@ -123,6 +123,17 @@ def evaluate_run(
 
     (run_dir / "metrics_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
+    from .calibration import write_calibration
+
+    calibration = write_calibration(
+        run_dir, y_val_true, y_val_prob, *data["test"][:2]
+    )
+    log.info(
+        "calibration (val-fitted): shared T=%.3f | per-class T=%s",
+        calibration["shared"]["temperature"],  # type: ignore[index]
+        calibration["per_class"]["temperatures"],  # type: ignore[index]
+    )
+
     _write_figures(run_dir, arrays, paths)
     return summary
 

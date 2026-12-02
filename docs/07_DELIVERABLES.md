@@ -1,6 +1,12 @@
 # 07 — Deliverables and checklists
 
-**Version:** 1.1 · **Date:** 2026-11-24
+**Version:** 1.2 · **Date:** 2026-12-01
+
+> **Current state (2026-12-01):** report rebuilt at 10 body pages (hard cap
+> met); deck rebuilt at 12 slides (1 new: statistical rigor + calibration);
+> new table/figure families added — bootstrap confidence intervals, seed
+> aggregation, calibration (reliability), saliency maps. The submission zip
+> is **NOT rebuilt**: it is pending the student's class/ID/name.
 
 ## 1. Final package
 

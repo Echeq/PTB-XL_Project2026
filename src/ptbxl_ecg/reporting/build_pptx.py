@@ -103,6 +103,29 @@ def build_pptx(
     reference = test.get("macro_at_0.5", {})
     errors = payload.get("errors", {})
     comparison = payload.get("comparison", [])
+    seed_aggregation = payload.get("seed_aggregation", [])
+    seed_stats = next(
+        (row for row in seed_aggregation if row.get("config") == run_dir.name),
+        next(iter(seed_aggregation), {}),
+    )
+    base_ci = next(
+        (
+            row
+            for row in payload.get("bootstrap_ci", [])
+            if row.get("run") == run_dir.name
+            and row.get("metric") == "auroc"
+            and row.get("label") == "macro"
+        ),
+        {},
+    )
+    calibration = payload.get("calibration", {})
+    cal_before = (calibration.get("before") or {}).get("test", {})
+    cal_after = (calibration.get("after_per_class") or {}).get("test", {})
+    weighted_calibration = {}
+    weighted_cal_path = run_dir.parent / "resnet1d_weighted" / "calibration.json"
+    if weighted_cal_path.is_file():
+        weighted_calibration = json.loads(weighted_cal_path.read_text(encoding="utf-8"))
+    weighted_cal_after = (weighted_calibration.get("after_per_class") or {}).get("test", {})
     figures = reports_dir / "figures" / run_dir.name
 
     prs = Presentation()
@@ -272,7 +295,8 @@ def build_pptx(
             f"Macro AUROC {_f(test_macro.get('auroc'))}",
             f"Macro F1 {_f(test_macro.get('f1'))}",
             f"Micro F1 {_f(test_micro.get('f1'))}",
-            f"At 0.5: macro F1 {_f(reference.get('f1'))}",
+            f"Bootstrap CI macro AUROC "
+            f"[{_f(base_ci.get('ci_lower'), 4)}, {_f(base_ci.get('ci_upper'), 4)}]",
             "Tuning moves the operating point,",
             "not the ranking (AUROC unchanged)",
         ],
@@ -282,22 +306,84 @@ def build_pptx(
         size=16,
     )
 
-    # 10 — comparison and errors
-    slide = _new_slide(prs, "Class weighting and the errors that remain")
-    delta_text = "Comparison run not evaluated yet."
-    if comparison:
-        macro_rows = [
-            row
-            for row in comparison
-            if row.get("label") == "macro" and row.get("metric") in {"auroc", "f1"}
-        ]
-        delta_text = " · ".join(
-            f"{row['metric']} Δ {_f(row.get('delta'), 4)}" for row in macro_rows
-        )
+    # 10 — statistical rigor and calibration
+    slide = _new_slide(prs, "Statistical rigor and calibration")
     _bullets(
         slide,
         [
-            f"Baseline vs pos_weight: {delta_text}",
+            f"3 seeds (42/43/44): macro AUROC "
+            f"{_f(seed_stats.get('macro_auroc_mean'), 4)} ± {_f(seed_stats.get('macro_auroc_std'), 4)}",
+            f"Bootstrap CI (patient-level, 1000 resamples): "
+            f"{_f(base_ci.get('point'), 4)} "
+            f"[{_f(base_ci.get('ci_lower'), 4)}, {_f(base_ci.get('ci_upper'), 4)}]",
+            "All pairwise CIs overlap — no significance claims",
+            f"Calibration (per-class T, val-only): "
+            f"ECE {_f(cal_before.get('ece'), 4)} → {_f(cal_after.get('ece'), 4)}, "
+            f"Brier {_f(cal_before.get('brier'), 4)} → {_f(cal_after.get('brier'), 4)}",
+            f"Monotone per class → ranking unchanged "
+            f"(weighted run: Brier improves, ECE {_f(weighted_cal_after.get('ece'), 4)} — reported as-is)",
+        ],
+        size=16,
+    )
+    _picture(slide, figures / "reliability_test_before.png", 0.7, 4.3, 5.9)
+    _picture(slide, figures / "reliability_test_after.png", 6.8, 4.3, 5.9)
+
+    # 11 — comparison and errors
+    slide = _new_slide(prs, "Class weighting and the errors that remain")
+    run_columns = [
+        "resnet1d_base",
+        "resnet1d_weighted",
+        "resnet1d_seed43",
+        "resnet1d_seed44",
+        "seresnet1d_base",
+        "resnet1d_focal",
+    ]
+    run_names = {
+        "resnet1d_base": "base (42)",
+        "resnet1d_weighted": "weighted",
+        "resnet1d_seed43": "seed43",
+        "resnet1d_seed44": "seed44",
+        "seresnet1d_base": "SE-ResNet1D",
+        "resnet1d_focal": "focal",
+    }
+    _macro_f1 = next(
+        (row for row in comparison if row.get("label") == "macro" and row.get("metric") == "f1"),
+        {},
+    )
+    _macro_auroc = next(
+        (row for row in comparison if row.get("label") == "macro" and row.get("metric") == "auroc"),
+        {},
+    )
+    _hyp_f1 = next(
+        (row for row in comparison if row.get("label") == "HYP" and row.get("metric") == "f1"),
+        {},
+    )
+    comp_table_rows = [
+        [run_names[column], _f(_macro_auroc.get(column), 4), _f(_macro_f1.get(column), 4)]
+        for column in run_columns
+    ]
+    _table(
+        slide,
+        ["Run", "Macro AUROC", "Macro F1"],
+        comp_table_rows
+        + [
+            [
+                "seed mean±std (3 seeds)",
+                f"{_f(seed_stats.get('macro_auroc_mean'), 4)}±{_f(seed_stats.get('macro_auroc_std'), 4)}",
+                f"{_f(seed_stats.get('macro_f1_mean'), 4)}±{_f(seed_stats.get('macro_f1_std'), 4)}",
+            ]
+        ],
+        0.6,
+        1.5,
+        6.2,
+        4.0,
+    )
+    _bullets(
+        slide,
+        [
+            "All macro CIs overlap (95%, patient-level bootstrap)",
+            f"Focal: best macro F1 ({_f(_macro_f1.get('resnet1d_focal'), 4)}); "
+            f"weighted still best HYP F1 ({_f(_hyp_f1.get('resnet1d_weighted'), 4)})",
             f"{int(errors.get('n_records_with_error', 0)):,} / "
             f"{int(errors.get('n_test_records', 0)):,} test records with ≥1 error "
             f"({100 * float(errors.get('error_rate', 0)):.1f} %)",
@@ -313,7 +399,6 @@ def build_pptx(
         slide,
         [
             "100 Hz discards high-frequency QRS detail",
-            "Single seed, no confidence intervals",
             "Five coarse superclasses hide subclasses",
             "No external validation cohort",
             "Academic exercise — not a medical device",
