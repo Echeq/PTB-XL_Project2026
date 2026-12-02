@@ -100,6 +100,7 @@ def build_pptx(
     summary = payload.get("metrics_summary", {})
     test = summary.get("splits", {}).get("test", {})
     test_macro = test.get("macro", {})
+    val_macro = summary.get("splits", {}).get("val", {}).get("macro", {})
     reference = test.get("macro_at_0.5", {})
     errors = payload.get("errors", {})
     comparison = payload.get("comparison", [])
@@ -276,8 +277,9 @@ def build_pptx(
             f"cosine decay · patience {hyper.get('patience', 8)}",
             f"Loss: {loss_label} (pos_weight: "
             f"{'none' if loss.get('pos_weight') is None else 'per class'})",
-            f"Best epoch {int(train.get('best_epoch', 0))} · best validation "
-            f"macro AUROC {_f(train.get('best_val_auroc_macro'), 4)}",
+            f"Best epoch {int(train.get('best_epoch', 0))} · "
+            f"val AUROC {_f(val_macro.get('auroc', train.get('best_val_auroc_macro')), 4)} → "
+            f"test AUROC {_f(test_macro.get('auroc'), 4)}",
             f"Class thresholds (val, F1-max): {thresholds_label}",
         ],
     )
