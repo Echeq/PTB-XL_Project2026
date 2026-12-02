@@ -301,8 +301,11 @@ def build_docx(
     # ---------------- 3 data ----------------
     document.add_heading("3. Dataset and labels", level=1)
     document.add_paragraph(
-        f"PTB-XL v1.0.3 contains {int(dataset.get('n_patients', 0)):,} patients and "
-        f"{int(build_report.get('n_records', 0)):,} recordings. Labels are built from the "
+        f"PTB-XL v1.0.3 contains {int(dataset.get('n_records_total', build_report.get('n_records', 0))):,} "
+        f"recordings from {int(dataset.get('n_patients_total', 0)):,} patients; "
+        f"{int(dataset.get('n_records', 0)):,} recordings "
+        f"({int(dataset.get('n_patients_retained', dataset.get('n_patients', 0))):,} patients) "
+        "carry at least one diagnostic superclass. Labels are built from the "
         "SCP annotations: statements with diagnostic = 1 in scp_statements.csv are mapped "
         "to their diagnostic_class, and a record receives a superclass if any of its codes "
         "maps to it (a binary OR, never a count). Of the retained recordings, "
