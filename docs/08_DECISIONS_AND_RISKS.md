@@ -107,6 +107,66 @@ delete history. Update the affected documents in the same commit.
   augmentation, early-stopping patience on AUPRC) is the first candidate
   improvement and must be reported as a separate run, not as a replacement.
 
+### ADR-014 — Patient-level bootstrap for confidence intervals
+
+- **Context:** the 2,158 test records come from fewer patients than records;
+  resampling records would overstate the effective sample size.
+- **Decision:** bootstrap confidence intervals resample `patient_id` (all
+  records of a drawn patient enter the replicate), mirroring the
+  patient-level leakage-audit convention used for the splits.
+- **Consequences:** CIs are honest w.r.t. patient variability; they are stored
+  in `runs/statistics/` and quoted in the report as intervals, not point
+  estimates.
+
+### ADR-015 — Temperature scaling fitted on validation only
+
+- **Context:** calibration needs a data split not used for training, and the
+  test set must remain untouched until final evaluation.
+- **Decision:** temperature scaling is fitted on validation ONLY, enforced by
+  a code guard that raises if test data is passed. Calibration is never framed
+  as improving AUROC — temperature scaling is monotone per class and changes
+  only the confidence/NLL/reliability story.
+- **Consequences:** calibration metrics (`calibration.json`) are reproducible
+  and leak-free; the report describes calibration as a reliability improvement.
+
+### ADR-016 — Focal loss gamma=2 (paper value), untuned
+
+- **Context:** the imbalance-handling comparison (BCE with `pos_weight`) could
+  be extended to focal loss, but tuning gamma would need many CPU runs.
+- **Decision:** use gamma=2, the paper value, without tuning; a single run
+  (`runs/resnet1d_focal/`) is reported as an honest ablation.
+- **Consequences:** one extra number set, no hyperparameter search claims;
+  the ablation is clearly labelled as a single-run result.
+
+### ADR-017 — SE-ResNet1D evaluated at matched parameter budget
+
+- **Context:** adding squeeze-and-excitation blocks changes the parameter
+  count, making naive comparisons misleading.
+- **Decision:** SE-ResNet1D is evaluated at a matched parameter budget
+  (364,859 vs 359,749 for the base ResNet1D), with one configuration and no
+  tuning.
+- **Consequences:** the comparison is parameter-fair and reproducible;
+  per-epoch cost differences are documented rather than tuned away.
+
+### ADR-018 — Heavy training serialized on CPU
+
+- **Context:** concurrent torch runs caused ~20x per-epoch slowdown
+  (~950 s/epoch vs ~40 s/epoch solo) via thread oversubscription.
+- **Decision:** serialize all heavy training runs; run one torch process at a
+  time on the CPU-only machine.
+- **Consequences:** predictable wall-clock times; the slow-down is recorded as
+  a lesson rather than a permanent constraint.
+
+### ADR-019 — Report stays at 10 body pages (hard cap)
+
+- **Context:** the assignment caps the report body at 10 pages; new statistics
+  results could blow the budget.
+- **Decision:** keep the report at 10 body pages (hard cap met) and fold new
+  results in by consolidating: the training-curves figure was dropped and the
+  co-occurrence figure was replaced by prose.
+- **Consequences:** every added section displaced existing material; content
+  parity with slides is maintained at summary level.
+
 ---
 
 ## 2. Risk register
@@ -152,3 +212,4 @@ Probability / impact: H = high, M = medium, L = low.
 | 2026-11-23 | Initial planning documentation (Spanish) | all |
 | 2026-11-24 | Documentation rewritten in English; objective restated with measured data; ADR-010…012 added; dataset and environment completed | all |
 | 2026-11-24 | Full pipeline completed: baseline and weighted runs evaluated, 5 error cases, report and slides generated, submission zip built; ADR-013 added | 00, 02, 07, 08 |
+| 2026-12-01 | Innovation layer added: patient-level bootstrap CIs, seed aggregation, calibration (temperature scaling), saliency, SE-ResNet1D and focal-loss ablations; report rebuilt at 10 body pages, deck rebuilt at 12 slides; ADR-014…019 added; zip pending student data | 00, 02, 03, 04, 06, 07, 08 |

@@ -1,6 +1,6 @@
 # 03 — Priorities
 
-**Version:** 1.1 · **Date:** 2026-11-24
+**Version:** 1.2 · **Date:** 2026-12-01 (Could tier completed; see §2)
 
 ## 1. Where the points are
 
@@ -49,13 +49,24 @@ with a clear analysis beats a suspicious 0.93.
 | S5 | Training log and timings | credibility |
 | S6 | Discussion of imbalance, label noise, limitations | 7 pts discussion |
 
-### Could (if time remains)
+### Could (if time remains) — **ALL DONE** (2026-12-01, artifacts verified)
 
-- Mean ± std over 3 seeds.
-- Bootstrap confidence intervals for macro AUROC.
-- Grad-CAM / lead-wise saliency.
-- A second architecture as an extra comparison.
-- Calibration (Brier score, reliability diagram).
+- **Done** — Mean ± std over 3 seeds (`runs/statistics/seed_aggregation.csv`).
+- **Done** — Bootstrap confidence intervals for macro AUROC: patient-level,
+  1,000 resamples, seed 0 (`runs/statistics/bootstrap_ci_*.csv`).
+- **Done** — Grad-CAM / lead-wise saliency: 1D Grad-CAM on the final ResNet1D
+  block + occlusion fallback, 5 misclassified cases + a deterministic control
+  (`runs/<run>/errors/saliency/`).
+- **Done** — A second architecture as an extra comparison: SE-ResNet1D,
+  364,859 params (+1.4 %), arch-only config diff (`runs/seresnet1d_base/`).
+- **Done** — Calibration (Brier score, ECE): temperature scaling (shared +
+  per-class) fitted on validation only (`runs/<run>/calibration.json`).
+
+Beyond this list, a focal-loss run (γ=2, untuned paper value,
+`runs/resnet1d_focal/`) was added as a third loss for the comparison; see
+ADR-016 in `08_DECISIONS_AND_RISKS.md`. Two extra constraints came with this
+work: the report was consolidated to stay within 10 body pages and heavy
+training is now serialized on CPU (ADR-019, ADR-018).
 
 ### Won't (explicitly out)
 
@@ -80,7 +91,7 @@ with a clear analysis beats a suspicious 0.93.
 | 7 | 5 error cases with figures | High | 3 h | day 8 |
 | 8 | README with copy-paste commands | High | 1 h | day 8 |
 | 9 | Comparison experiment | Medium | 4 h | day 7 |
-| 10 | 3 seeds / bootstrap CI | Low | 4 h | only if spare |
+| 10 | 3 seeds / bootstrap CI | Low | 4 h | **done** (2026-12-01) |
 
 **Rule:** do not start item *n+1* before closing item *n*.
 

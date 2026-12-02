@@ -1,0 +1,55 @@
+# Ablation experiment: identical to base.yaml except for the focal loss.
+# gamma = 2.0 is the principled value from Lin et al. (2018); no tuning was
+# performed. Optional per-class alpha is disabled (null = uniform weight 1).
+
+project:
+  name: resnet1d_focal
+  seed: 42
+
+paths:
+  data_root: data/raw/ptb-xl/1.0.3
+  processed_dir: data/processed
+  runs_dir: runs
+
+data:
+  sampling_rate: 100
+  duration_s: 10
+  n_leads: 12
+  bandpass: [0.5, 40.0]
+  filter_order: 3
+  exclude_without_diagnostic: true
+  cache_dtype: float32
+
+model:
+  name: resnet1d
+  base_channels: 32
+  blocks: [1, 1, 1, 1]
+  kernel_size: 7
+  dropout: 0.3
+
+train:
+  batch_size: 64
+  epochs: 40
+  lr: 0.001
+  weight_decay: 0.0001
+  optimizer: adamw
+  scheduler: cosine
+  early_stopping_patience: 8
+  monitor: val_auroc_macro
+  num_workers: 2
+  loss:
+    type: focal
+    gamma: 2.0 # focal focusing parameter from the paper; not tuned
+    alpha: null # per-class balancing weights; null = 1 for all classes
+    pos_weight: null
+  augment:
+    gaussian_sigma: 0.0
+    max_shift: 0
+    lead_dropout: 0.0
+
+eval:
+  threshold:
+    method: per_class_f1
+    low: 0.05
+    high: 0.95
+    step: 0.01

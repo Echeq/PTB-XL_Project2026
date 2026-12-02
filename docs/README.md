@@ -42,4 +42,15 @@ The assignment brief is `PTB-XL_ECG_MultiLabel_Classification_Assignment.md`
 - [x] Waveform cache (21,388 records, 152 s, 0 NaN)
 - [x] Dataset, ResNet1D, training loop, evaluation, figures (33 tests)
 - [x] Smoke run end-to-end (`runs/smoke/`)
-- [ ] Full training (F3) → comparison (F4) → error analysis (F5) → report/slides
+- [x] Full training (F3) → comparison (F4) → error analysis (F5) → report/slides
+      (baseline + weighted runs, 5 error cases, 10-page `.docx`, slide deck,
+      submission zip with placeholders)
+- [x] Innovation layer (2026-12-01): 3-seed rigor (test macro AUROC 0.9136 ± 0.0040,
+      macro F1 0.7298 ± 0.0032), patient-level bootstrap CIs (base macro AUROC
+      0.9156 [0.9078, 0.9230]; all pairwise macro CIs overlap → no significance
+      claims), temperature-scaling calibration fitted on val only, 1D
+      Grad-CAM/occlusion saliency (5 cases + deterministic control), SE-ResNet1D
+      (364,859 params, macro AUROC 0.9167) and focal loss γ=2 (macro F1 0.7386);
+      test suite grew 33 → 87 passing
+- [x] Deliverables rebuilt with the new results (`dist/submission/`:
+      10-page report, 12-slide deck); zip **not** rebuilt — student data pending

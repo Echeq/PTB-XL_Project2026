@@ -25,6 +25,32 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def _calibration_frame(calibration: dict) -> pd.DataFrame:
+    """Flatten ``calibration.json`` into one row per (split, variant)."""
+    rows = []
+    for split in ("val", "test"):
+        for variant, suffix in (("before", ""), ("after_shared", " (shared T)"), ("after_per_class", " (per-class T)")):
+            summary = calibration.get(variant, {}).get(split)
+            if not summary:
+                continue
+            if variant == "after_shared":
+                temperatures: object = f"{float(calibration['shared']['temperature']):.3f}"
+            elif variant == "after_per_class":
+                temperatures = ", ".join(f"{t:.3f}" for t in calibration["per_class"]["temperatures"])
+            else:
+                temperatures = ""
+            rows.append(
+                {
+                    "split": split,
+                    "variant": variant + suffix,
+                    "temperature": temperatures,
+                    "brier": summary["brier"],
+                    "ece": summary["ece"],
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def build_report_assets(
     run_dir: str | Path,
     comparison_dirs: list[str | Path] | None = None,
@@ -51,6 +77,12 @@ def build_report_assets(
         if (run_dir / "errors").is_dir():
             for figure in sorted((run_dir / "errors").glob("*.png")):
                 shutil.copy2(figure, target / f"errors_{figure.name}")
+        saliency_dir = run_dir / "errors" / "saliency"
+        if saliency_dir.is_dir():
+            saliency_target = target / "saliency"
+            saliency_target.mkdir(exist_ok=True)
+            for figure in sorted(saliency_dir.glob("*.png")):
+                shutil.copy2(figure, saliency_target / figure.name)
         payload["figures_dir"] = str(target)
 
     # Task 1 tables.
@@ -87,6 +119,14 @@ def build_report_assets(
         data = _read_json(run_dir / name)
         if data:
             payload[name.replace(".json", "")] = data
+
+    calibration = _read_json(run_dir / "calibration.json")
+    if calibration:
+        payload["calibration"] = calibration
+        (tables_dir / "calibration.md").write_text(
+            markdown_table(_calibration_frame(calibration), floatfmt=".4f"),
+            encoding="utf-8",
+        )
 
     label_report = _read_json(paths.data_processed / "label_build_report.json")
     if label_report:
@@ -127,6 +167,36 @@ def build_report_assets(
             markdown_table(frame, floatfmt=".3f"), encoding="utf-8"
         )
         payload["error_by_quality"] = frame.to_dict(orient="records")
+
+    # Seed aggregation and bootstrap confidence intervals (runs/statistics/).
+    statistics_dir = paths.runs / "statistics"
+    if statistics_dir.is_dir():
+        seed_csv = statistics_dir / "seed_aggregation.csv"
+        if seed_csv.is_file():
+            frame = pd.read_csv(seed_csv)
+            (tables_dir / "seed_aggregation.md").write_text(
+                markdown_table(frame, floatfmt=".4f"), encoding="utf-8"
+            )
+            payload["seed_aggregation"] = frame.to_dict(orient="records")
+        ci_frames = []
+        for ci_source in sorted(
+            path
+            for path in statistics_dir.glob("bootstrap_ci_*.csv")
+            if path.name != "bootstrap_ci_all_runs.csv"
+        ):
+            frame = pd.read_csv(ci_source)
+            frame.insert(1, "metric", ci_source.stem.rsplit("_", 1)[-1])
+            ci_frames.append(frame)
+            shutil.copy2(ci_source, tables_dir / ci_source.name)
+        all_runs_csv = statistics_dir / "bootstrap_ci_all_runs.csv"
+        if all_runs_csv.is_file():
+            shutil.copy2(all_runs_csv, tables_dir / all_runs_csv.name)
+        if ci_frames:
+            combined = pd.concat(ci_frames, ignore_index=True)
+            (tables_dir / "bootstrap_ci.md").write_text(
+                markdown_table(combined, floatfmt=".4f"), encoding="utf-8"
+            )
+            payload["bootstrap_ci"] = combined.to_dict(orient="records")
 
     if comparison_dirs:
         from ..analysis.compare import compare_runs, comparison_summary

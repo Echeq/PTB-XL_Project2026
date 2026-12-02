@@ -1,6 +1,6 @@
 # 06 — Evaluation and analysis
 
-**Version:** 1.1 · **Date:** 2026-11-24
+**Version:** 1.2 · **Date:** 2026-12-01 (statistical rigour and calibration implemented, §6)
 Ten code points, eight report points and ten slide points depend on this document.
 
 ---
@@ -126,6 +126,15 @@ Conventions: `dpi=200`, font ≥ 10 pt, consistent colours, titles in the report
 language, no `plt.show()`. Saved in `runs/<run>/figures/` and copied to
 `reports/figures/`.
 
+### 3.5 Rigor and calibration artifacts (2026-12-01)
+
+| Artifact | Content |
+|---|---|
+| `runs/statistics/seed_aggregation.csv` | mean ± std of test macro metrics over seeds 42/43/44 |
+| `runs/statistics/bootstrap_ci_<run>_<auroc\|auprc>.csv` | patient-level percentile 95 % CIs, per class + macro |
+| `runs/<run>/calibration.json` | temperatures, `tuned_on: "val"`, Brier/ECE before/after (shared and per-class) |
+| `runs/<run>/errors/saliency/` | 1D Grad-CAM + occlusion figures for 5 cases + control, `saliency_summary.json` |
+
 ---
 
 ## 4. Comparison experiment (FR-11)
@@ -198,17 +207,57 @@ The brief states this is not a medical device.
 
 ---
 
-## 6. Statistical rigour (optional)
+## 6. Statistical rigour and calibration (implemented 2026-12-01)
 
-Only if time remains (see `03_PRIORITIES.md`):
+The "Could" tier of `03_PRIORITIES.md` is done. Artifacts live in
+`runs/statistics/` and `runs/<run>/calibration.json` / `runs/<run>/errors/saliency/`;
+the code is `evaluation/statistics.py`, `evaluation/calibration.py` and
+`analysis/saliency.py`, orchestrated by `scripts/compute_statistics.py`.
 
-- 3 seeds → mean ± std of test macro AUROC.
-- Bootstrap (1,000 resamples) for a 95 % CI of macro AUROC.
-- Calibration: Brier score and reliability diagram; discuss whether per-class
-  thresholds compensate for miscalibration.
+### 6.1 Multi-seed aggregation
 
-If not done, state it in the limitations ("single-seed results, no confidence
-intervals").
+- 3 seeds (42, 43, 44) of `resnet1d_base` → `runs/statistics/seed_aggregation.csv`.
+- Report mean ± std of the test macro metrics; the numbers come only from that
+  CSV (as measured: macro AUROC 0.9136 ± 0.0040, macro F1 0.7298 ± 0.0032).
+
+### 6.2 Bootstrap confidence intervals
+
+- Resampling unit: **patient** (`patient_id`), not record — patients contribute
+  several records, so record-level resampling would understate the variance
+  (ADR-014).
+- 1,000 resamples, seed 0, percentile 95 % CI, per class and macro, per run
+  (`runs/statistics/bootstrap_ci_<run>_<metric>.csv`).
+- **CI-overlap honesty rule:** overlapping CIs mean "no detectable difference".
+  As measured, ALL pairwise macro CIs overlap, so **no significance claims are
+  made between runs**; differences between models are reported as observed
+  values only. A significance claim would require non-overlapping CIs.
+
+### 6.3 Calibration protocol
+
+- Temperature scaling (shared and per-class) fitted on the **validation split
+  only**; the fitting code refuses validation or test data as fitting input by
+  construction (ADR-015, `evaluation/calibration.py`).
+- Temperature scaling is strictly monotone per class: it changes confidence
+  (Brier, ECE) but not the ranking within each class, so AUROC, AUPRC and
+  threshold-selected F1 are unchanged. Always frame it that way — never
+  "calibration improved AUROC".
+- Report Brier and ECE before/after for every run, exactly as measured. ECE
+  uses 10 equal-width bins, which is noisy at n = 2,158 test records. The
+  improvement is a result, not an assumption: the base run improves
+  (Brier 0.0879 → 0.0872, ECE 0.0289 → 0.0174) while the weighted run's ECE
+  worsens (0.0866 → 0.0904) and is reported as-is.
+- Calibration output does not replace the stored probabilities or thresholds;
+  `calibration.json` records `tuned_on: "val"` like `thresholds.json`.
+
+### 6.4 Saliency (supporting evidence only)
+
+- 1D Grad-CAM on the final ResNet1D block, with an occlusion fallback for the
+  cases Grad-CAM cannot cover (`analysis/saliency.py`).
+- Produced for the 5 misclassified error cases plus one deterministic control
+  (the first all-correct test record) in `runs/<run>/errors/saliency/`.
+- Interpretation caveat that must accompany every saliency figure: the maps
+  are **suggestive, not causal** — they show where the model looked, not why
+  the decision was correct.
 
 ---
 
@@ -222,4 +271,7 @@ intervals").
 - [ ] Figures F1–F8 generated and visually reviewed
 - [ ] `comparison.csv` with per-class Δ
 - [ ] `errors/` with ≥ 5 cases, figures and hypotheses
+- [ ] `seed_aggregation.csv`, `bootstrap_ci_*.csv` and `calibration.json`
+      present for every reported run
+- [ ] No significance claim between runs (all pairwise macro CIs overlap)
 - [ ] No number in the report without a CSV behind it

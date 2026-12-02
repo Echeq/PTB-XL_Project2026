@@ -53,7 +53,7 @@ Verification:
 ```bash
 python -VV                       # Python 3.12.16
 ptbxl-ecg --version              # ptbxl-ecg 0.1.0
-pytest -q                        # 19 passed
+pytest -q                        # 87+ passed
 ```
 
 ---
@@ -98,6 +98,9 @@ ptbxl-ecg prepare
 
 # 4. Smoke test on 64 records per split
 ptbxl-ecg prepare --limit 64 --no-cache
+
+# 5. Aggregated statistics (seed aggregation, patient-level bootstrap CIs)
+python scripts/compute_statistics.py
 ```
 
 Produced by step 3:

@@ -1,6 +1,6 @@
 # 04 — Architecture (modular monolith)
 
-**Version:** 1.1 · **Date:** 2026-11-24 (reflects the implemented skeleton)
+**Version:** 1.2 · **Date:** 2026-12-01 (reflects the implemented skeleton and the 2026-12-01 innovation layer)
 
 ## 1. Why "modular monolith"
 
@@ -68,7 +68,7 @@ MedicalAI/
 │       ├── main.py               # argparse dispatch
 │       ├── check_data.py
 │       └── prepare.py
-├── tests/                        # 19 tests, all green
+├── tests/                        # 87 tests, all green (2026-12-01)
 ├── runs/                         # artifacts, NOT versioned
 └── reports/                      # figures/tables extracted for the report
 ```
@@ -77,27 +77,44 @@ MedicalAI/
 
 ```
 ├── models/
-│   ├── registry.py               # build_model(cfg)
-│   └── resnet1d.py               # 359,749 parameters at base_channels=32
+│   ├── registry.py               # build_model(cfg) — resnet1d and seresnet1d
+│   ├── resnet1d.py               # 359,749 parameters at base_channels=32
+│   └── seresnet1d.py             # SE-ResNet1D (squeeze-and-excitation), 364,859 params
 ├── training/
-│   ├── losses.py                 # BCEWithLogits + pos_weight: auto
+│   ├── losses.py                 # BCEWithLogits + pos_weight: auto; FocalLoss (γ=2)
 │   └── engine.py                 # loop, early stopping, checkpoints, provenance
 ├── evaluation/
 │   ├── evaluator.py              # thresholds on val, metrics + preds CSVs, figures
-│   └── figures.py                # ROC/PR/confusion/curves/distribution
+│   ├── figures.py                # ROC/PR/confusion/curves/distribution
+│   ├── statistics.py             # patient-level bootstrap CIs, multi-seed aggregation
+│   └── calibration.py            # temperature scaling (shared/per-class), val-only guard
 ├── analysis/
 │   ├── errors.py                 # case selection, 12-lead plots, quality cross-tab
-│   └── compare.py                # baseline vs experiment tables
+│   ├── compare.py                # baseline vs experiment tables
+│   └── saliency.py               # 1D Grad-CAM (final block) + occlusion fallback
 ├── reporting/
-│   ├── assets.py                 # collects tables/figures into reports/
+│   ├── assets.py                 # collects tables/figures into reports/ (additive loaders
+│   │                             #   for CI, calibration and saliency artifacts)
 │   ├── build_docx.py             # Word report generator
 │   ├── build_pptx.py             # slide deck generator
 │   └── package.py                # submission zip with the required name
 ├── inference.py                  # shared predict_probs(model, loader)
-└── cli/                          # check-data, prepare, train, evaluate,
-                                  # analyze-errors, compare, report-assets,
-                                  # build-report, build-slides, package
+├── cli/                          # check-data, prepare, train, evaluate,
+│                                 # analyze-errors, compare, report-assets,
+│                                 # build-report, build-slides, package
+│                                 # (compare extended: seed-set detection,
+│                                 #  CI and calibration columns)
+└── scripts/
+    └── compute_statistics.py     # orchestrates seeds + bootstrap + calibration
 ```
+
+**Innovation layer (2026-12-01):** the additions above keep the same seams.
+`statistics.py` and `calibration.py` sit in `evaluation` (they read preds CSVs
+and model outputs only); `saliency.py` sits in `analysis` and may import
+`models`; `seresnet1d.py` registers through the existing `registry.py`
+(`build_model(cfg)`); `FocalLoss` is selected through the loss branch in
+`training/losses.py` (config `train.loss.name: focal`, γ=2). No rule of §1 was
+violated.
 
 ---
 

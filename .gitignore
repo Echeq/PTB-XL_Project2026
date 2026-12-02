@@ -19,3 +19,10 @@ __pycache__/
 # Reports drafts
 ~$*.docx
 ~$*.pptx
+
+# Build deliverables and generated report assets — never committed
+dist/
+reports/
+
+# Bytecode
+*.pyc

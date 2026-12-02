@@ -117,6 +117,27 @@ def build_docx(
     comparison = payload.get("comparison", [])
     errors = payload.get("errors", {})
     quality = payload.get("error_by_quality", [])
+    seed_rows = payload.get("seed_aggregation", [])
+    seed_stats = seed_rows[0] if seed_rows else {}
+    base_ci = next(
+        (
+            row
+            for row in payload.get("bootstrap_ci", [])
+            if row.get("run") == "resnet1d_base"
+            and row.get("metric") == "auroc"
+            and row.get("label") == "macro"
+        ),
+        {},
+    )
+    calibration = payload.get("calibration", {})
+    weighted_calibration = {}
+    weighted_cal_path = run_dir.parent / "resnet1d_weighted" / "calibration.json"
+    if weighted_cal_path.is_file():
+        weighted_calibration = json.loads(weighted_cal_path.read_text(encoding="utf-8"))
+    se_summary = {}
+    se_summary_path = run_dir.parent / "seresnet1d_base" / "train_summary.json"
+    if se_summary_path.is_file():
+        se_summary = json.loads(se_summary_path.read_text(encoding="utf-8"))
     figures_dir = run_dir / "figures"
     figures_root = reports_dir / "figures" / run_dir.name
 
@@ -170,8 +191,13 @@ def build_docx(
         f"fold the model reaches macro AUROC {_f(test_macro.get('auroc'))}, macro AUPRC "
         f"{_f(test_macro.get('auprc'))} and macro F1 {_f(test_macro.get('f1'))}, with micro "
         f"F1 {_f(test_micro.get('f1'))}. An error analysis of five misclassified "
-        "recordings and a comparison with a class-weighted variant are reported, "
-        "together with the limitations of a single-seed, 100 Hz, CPU-trained study."
+        "recordings with Grad-CAM saliency, ablations of the loss (class-weighted, "
+        "focal) and of the architecture (squeeze-and-excitation blocks), and a "
+        "statistical-rigor check — three seeds "
+        f"({_f(seed_stats.get('macro_auroc_mean'), 4)} ± "
+        f"{_f(seed_stats.get('macro_auroc_std'), 4)} macro AUROC) and a patient-level "
+        f"bootstrap 95% CI [{_f(base_ci.get('ci_lower'))}, {_f(base_ci.get('ci_upper'))}] "
+        "— are reported, together with the limitations of a 100 Hz, CPU-trained study."
     )
     keywords = document.add_paragraph()
     keywords.add_run("Keywords: ").bold = True
@@ -232,11 +258,15 @@ def build_docx(
     # ---------------- 3 data ----------------
     document.add_heading("3. Dataset and labels", level=1)
     document.add_paragraph(
-        f"PTB-XL v1.0.3 contains {int(dataset.get('n_patients', 0)):,} patients and the "
-        f"metadata lists {int(build_report.get('n_records', 0)):,} recordings. Labels are "
-        "built from the SCP annotations: statements with diagnostic = 1 in "
-        "scp_statements.csv are mapped to their diagnostic_class, and a record receives a "
-        "superclass if any of its codes maps to it (a binary OR, never a count)."
+        f"PTB-XL v1.0.3 contains {int(dataset.get('n_patients', 0)):,} patients and "
+        f"{int(build_report.get('n_records', 0)):,} recordings. Labels are built from the "
+        "SCP annotations: statements with diagnostic = 1 in scp_statements.csv are mapped "
+        "to their diagnostic_class, and a record receives a superclass if any of its codes "
+        "maps to it (a binary OR, never a count). Of the retained recordings, "
+        f"{int(dataset.get('n_multi_label', 0)):,} "
+        f"({_pct(dataset.get('pct_multi_label', 0))}) carry more than one superclass, with "
+        f"{_f(dataset.get('mean_labels_per_record', 0), 2)} labels per record on average; "
+        "the strongest co-occurrences are MI with CD and MI with STTC."
     )
     document.add_paragraph(
         f"{int(build_report.get('n_without_diagnostic', 0))} recordings "
@@ -245,13 +275,10 @@ def build_docx(
         f"than applied silently. {build_report.get('n_unknown_codes', 0)} codes were absent "
         f"from scp_statements.csv and {build_report.get('n_non_diagnostic_codes', 0)} "
         "occurrences corresponded to non-diagnostic (rhythm or form) statements, which are "
-        "ignored by design."
-    )
-    document.add_paragraph(
-        f"Of the {int(dataset.get('n_records', 0)):,} retained recordings, "
-        f"{int(dataset.get('n_multi_label', 0)):,} "
-        f"({_pct(dataset.get('pct_multi_label', 0))}) carry more than one superclass, with "
-        f"{_f(dataset.get('mean_labels_per_record', 0), 2)} labels per record on average."
+        "ignored by design. Table 2 shows the official stratified split; the audit "
+        "confirms that no patient appears in two splits "
+        f"({int((payload.get('split_audit') or {}).get('patients_in_multiple_folds', 0))} "
+        "patients in multiple folds)."
     )
     split_audit = payload.get("split_audit", {})
     if split_audit:
@@ -272,12 +299,7 @@ def build_docx(
     _figure(
         document,
         figures_root / "label_distribution.png",
-        "Figure 1. Distribution of the five diagnostic superclasses.",
-    )
-    _figure(
-        document,
-        figures_root / "cooccurrence.png",
-        "Figure 2. Label co-occurrence counts in the retained cohort.",
+        "Figure 2. Distribution of the five diagnostic superclasses.",
     )
 
     # ---------------- 4 method ----------------
@@ -305,6 +327,18 @@ def build_docx(
         "split over a grid from 0.05 to 0.95 in steps of 0.01, frozen in thresholds.json, "
         "and applied unchanged to test. The 0.5 threshold is also reported as a reference. "
         "The test split is evaluated once."
+    )
+    document.add_paragraph(
+        "Statistical rigor protocol. The base model is retrained with three fixed seeds "
+        "(42, 43, 44) and seed variability is reported as mean ± standard deviation; "
+        "uncertainty of a single run is quantified with a patient-level bootstrap (1,000 "
+        "resamples of test patients, percentile 95% intervals). Two loss variants are "
+        "trained at the same budget: class-weighted BCE (pos_weight = n_negatives / "
+        "n_positives on the training split) and focal loss with γ = 2, the paper value, "
+        "untuned; one architecture variant adds squeeze-and-excitation blocks with "
+        "reduction r = 16 to each residual stage. Confidence calibration uses temperature "
+        "scaling (shared and per-class temperatures) fitted on the validation split only, "
+        "recovered from stored probabilities with a clipped-logit transform."
     )
 
     # ---------------- 5 results ----------------
@@ -362,35 +396,102 @@ def build_docx(
         figures_dir / "confusion_test.png",
         "Figure 5. Confusion matrices per class at the selected thresholds.",
     )
-    _figure(
-        document,
-        figures_dir / "training_curves.png",
-        "Figure 6. Training/validation loss and validation macro AUROC per epoch.",
-    )
 
     if comparison:
         document.add_paragraph(
-            "Table 5 compares the baseline with the class-weighted variant, which uses "
-            "pos_weight = n_negatives / n_positives computed on the training split. Only the "
-            "loss changes; data, split, seed and budget are identical."
+            "Table 5 compares six runs that share data, split, normalisation and training "
+            "budget: the baseline, two loss variants (class-weighted BCE, focal γ = 2), "
+            "two additional seeds and one architecture variant (SE blocks, r = 16). Only "
+            "the loss or the architecture changes in each pair."
         )
-        document.add_paragraph("Table 5. Baseline versus class-weighted loss (per-class test F1).")
-        rows = []
-        for row in comparison:
-            if row.get("metric") == "f1":
-                rows.append(
-                    [
-                        row.get("label"),
-                        *[
-                            _f(row.get(key))
-                            for key in row
-                            if key not in {"label", "metric", "delta"}
-                        ],
-                        _f(row.get("delta")),
-                    ]
+        run_order = [
+            ("resnet1d_base", "base (seed 42)"),
+            ("resnet1d_weighted", "weighted"),
+            ("resnet1d_seed43", "seed 43"),
+            ("resnet1d_seed44", "seed 44"),
+            ("seresnet1d_base", "SE-ResNet1D"),
+            ("resnet1d_focal", "focal"),
+        ]
+
+        def _cell(label: str, metric: str, run: str) -> str:
+            return _f(
+                next(
+                    (
+                        row.get(run)
+                        for row in comparison
+                        if row.get("label") == label and row.get("metric") == metric
+                    ),
+                    None,
                 )
-        if rows:
-            _table(document, ["Label", "Baseline", "Weighted", "Delta"], rows)
+            )
+
+        comparison_rows = [
+            [display, _cell("macro", "auroc", run), _cell("macro", "f1", run), _cell("HYP", "f1", run)]
+            for run, display in run_order
+        ]
+        if seed_stats:
+            comparison_rows.append(
+                [
+                    "seed mean ± std (3 seeds)",
+                    f"{_f(seed_stats.get('macro_auroc_mean'))} ± {_f(seed_stats.get('macro_auroc_std'), 4)}",
+                    f"{_f(seed_stats.get('macro_f1_mean'))} ± {_f(seed_stats.get('macro_f1_std'), 4)}",
+                    "-",
+                ]
+            )
+        document.add_paragraph("Table 5. Six runs under identical data, split and budget (test).")
+        _table(
+            document,
+            ["Run", "Macro AUROC", "Macro F1", "HYP F1"],
+            comparison_rows,
+        )
+        document.add_paragraph(
+            "Note: all pairwise macro-AUROC 95% bootstrap CIs overlap, so no run is "
+            "significantly better than another; differences of 0.001–0.012 are within "
+            "seed and sampling noise."
+        )
+        document.add_paragraph(
+            "Ablations. The focal loss gives the best macro F1 "
+            f"({_cell('macro', 'f1', 'resnet1d_focal')}) of the three losses and lifts HYP "
+            f"F1 to {_cell('HYP', 'f1', 'resnet1d_focal')} (+"
+            f"{_f(next(row['delta'] for row in comparison if row['label'] == 'HYP' and row['metric'] == 'f1'), 4)} "
+            "vs base), yet the class-weighted loss still scores the highest HYP F1 "
+            f"({_cell('HYP', 'f1', 'resnet1d_weighted')}): the choice is a trade-off, not a "
+            "win. SE-ResNet1D adds ~5k parameters "
+            f"({int(se_summary.get('parameters', 0)):,} vs {int(train.get('parameters', 0)):,}) and matches the "
+            f"baseline (macro AUROC {_cell('macro', 'auroc', 'seresnet1d_base')}, macro F1 "
+            f"{_cell('macro', 'f1', 'seresnet1d_base')}), but HYP F1 "
+            f"({_cell('HYP', 'f1', 'seresnet1d_base')}) is not improved — no free lunch at a "
+            "matched budget."
+        )
+        document.add_paragraph(
+            "Is the headline number a fluke? Across the three seeds the test macro AUROC "
+            f"is {_f(seed_stats.get('macro_auroc_mean'))} ± {_f(seed_stats.get('macro_auroc_std'), 4)} "
+            f"(n = {int(seed_stats.get('n_seeds', 0))}), so seed variance is small; the "
+            f"patient-level bootstrap 95% CI of the base run is {_f(base_ci.get('point'))} "
+            f"[{_f(base_ci.get('ci_lower'))}, {_f(base_ci.get('ci_upper'))}] (1,000 "
+            "resamples of test patients). The interval lies far above the chance level of "
+            "0.5, so the model is clearly better than random, but because every run's CI "
+            "contains every other run's point estimate, differences between the six runs "
+            "must not be over-interpreted."
+        )
+        cal_before = (calibration.get("before") or {}).get("test", {})
+        cal_after = (calibration.get("after_per_class") or {}).get("test", {})
+        weighted_before = (weighted_calibration.get("before") or {}).get("test", {})
+        weighted_after = (weighted_calibration.get("after_per_class") or {}).get("test", {})
+        document.add_paragraph(
+            "Calibration. Temperature scaling with per-class temperatures (fitted on the "
+            "validation split only) improves the test Brier score "
+            f"{_f(cal_before.get('brier'))} → {_f(cal_after.get('brier'))} and ECE "
+            f"{_f(cal_before.get('ece'))} → {_f(cal_after.get('ece'))} on the base run. "
+            "Temperature scaling is strictly monotone per class, so it does NOT improve "
+            "AUROC or AUPRC — the ranking, and therefore all threshold-selected metrics, "
+            "stay unchanged; it only makes the reported probabilities more honest. The "
+            "weighted run shows the honest counter-example: its Brier score still improves "
+            f"({_f(weighted_before.get('brier'))} → {_f(weighted_after.get('brier'))}) but "
+            f"its ECE slightly worsens ({_f(weighted_before.get('ece'))} → "
+            f"{_f(weighted_after.get('ece'))}) because the temperatures are fitted by "
+            "minimising validation NLL, not ECE."
+        )
 
     # ---------------- 6 errors ----------------
     document.add_heading("6. Error analysis and discussion", level=1)
@@ -437,7 +538,29 @@ def build_docx(
         "Five cases were selected deterministically to cover false negatives, false "
         "positives and borderline probabilities from different classes and patients. "
         "Individual case cards, 12-lead plots and the underlying clinical report text are "
-        "provided in the run directory (errors/cases.md)."
+        "provided in the run directory (errors/cases.md). Grad-CAM overlays add a visual "
+        "hypothesis for two of them — case 1901 (a confident MI miss) and case 1158 (an "
+        "artefact-flagged record) — next to a deterministic control: ecg_id 9, a correctly "
+        "classified record included for reference. Saliency is suggestive, not causal: the "
+        "maps show where the network looked, never why the prediction was wrong."
+    )
+    _figure(
+        document,
+        figures_root / "saliency" / "gradcam_case_01901_fn_MI.png",
+        "Figure 6. Grad-CAM overlay, case 1901 (MI missed). Saliency is suggestive, not causal.",
+        width=4.6,
+    )
+    _figure(
+        document,
+        figures_root / "saliency" / "gradcam_case_01158_fn_NORM.png",
+        "Figure 7. Grad-CAM overlay, case 1158 (NORM missed, artefact-flagged). Saliency is suggestive, not causal.",
+        width=4.6,
+    )
+    _figure(
+        document,
+        figures_root / "saliency" / "gradcam_control_00009_top.png",
+        "Figure 8. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
+        width=4.6,
     )
     if quality:
         document.add_paragraph("Table 7. Error rate by recording-quality and annotation flags.")
@@ -476,10 +599,12 @@ def build_docx(
         "the effect is modest and measured on a single split."
     )
     document.add_paragraph(
-        "Limitations: 100 Hz signals discard high-frequency QRS detail; the study uses a "
-        "single seed and no confidence intervals; the five superclasses hide clinically "
-        "important subclasses; no external validation cohort is used; and the model is "
-        "trained from scratch on CPU, so it is deliberately small. The system is an "
+        "Limitations: 100 Hz signals discard high-frequency QRS detail; three seeds and "
+        "bootstrap CIs bound the sampling noise, but the run-to-run differences still sit "
+        "inside overlapping intervals, so no loss or architecture variant is proven better; "
+        "the five superclasses hide clinically important subclasses; calibration is fitted "
+        "on a single validation split; no external validation cohort is used; and the model "
+        "is trained from scratch on CPU, so it is deliberately small. The system is an "
         "academic exercise and must not be used for diagnosis."
     )
 
@@ -489,11 +614,12 @@ def build_docx(
         "A complete, reproducible multi-label ECG pipeline was built: verified SCP-to-"
         "superclass mapping, patient-safe official splits, train-only normalisation, a 1D "
         "residual network trained from scratch, per-class thresholds selected on validation "
-        "and a full metric suite with macro and micro aggregates. The results are in line "
-        "with the expected range for small models on PTB-XL, and the error analysis shows "
-        "that imbalance and label ambiguity, not architecture, are the main bottlenecks. "
-        "The natural next steps are repeated seeds with confidence intervals, a "
-        "label-noise-aware analysis, and evaluation on an external cohort."
+        "and a full metric suite with macro and micro aggregates. Three seeds and a "
+        "patient-level bootstrap CI bound the sampling noise, calibration makes the "
+        "probabilities more honest without touching the ranking, and the loss and "
+        "architecture ablations show that imbalance and label ambiguity, not architecture, "
+        "remain the main bottlenecks. The natural next steps are label-noise-aware training "
+        "and evaluation on an external cohort."
     )
 
     # ---------------- references ----------------
