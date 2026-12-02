@@ -1,8 +1,9 @@
 # 01 — Requirements
 
 **Version:** 1.0 · **Date:** 2026-11-24
-**Source of truth:** `docs/PTB-XL_ECG多标签分类课程作业任务书.docx` (Chinese). The English
-translation in this folder is a derivative; on conflict, the `.docx` wins.
+**Source of truth:** the course brief (Chinese `.docx`, kept locally).
+Requirements restated from it below (local reference: `dist/local/`, not
+published). On conflict, the `.docx` wins.
 
 ---
 

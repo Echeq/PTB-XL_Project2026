@@ -1,8 +1,9 @@
 # Documentation index
 
 Working documentation for the PTB-XL multi-label ECG project.
-The assignment brief is `PTB-XL_ECG_MultiLabel_Classification_Assignment.md`
-(English translation of the Chinese `.docx`, which remains the source of truth).
+The course brief (Chinese `.docx`) and its English translation are local-only
+working references (`dist/local/`); they remain the source of truth but are not
+published in this repo.
 
 | # | Document | Purpose | When to use it |
 |---|---|---|---|
@@ -33,7 +34,7 @@ The assignment brief is `PTB-XL_ECG_MultiLabel_Classification_Assignment.md`
 
 ## Repository state
 
-- [x] Assignment brief + translation
+- [x] Assignment brief + translation (local reference only, not published)
 - [x] Dataset v1.0.3 downloaded, CRC-verified, extracted
 - [x] Python 3.12 environment, dependencies, `requirements.txt`
 - [x] Modular monolith skeleton (`src/ptbxl_ecg/`)
