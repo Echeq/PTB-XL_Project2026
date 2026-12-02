@@ -1,5 +1,5 @@
-# Data — never committed
-data/
+# Data — never committed (root-anchored so src/ptbxl_ecg/data/ is tracked)
+/data/
 !data/README.md
 
 # Training artifacts
