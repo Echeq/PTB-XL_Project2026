@@ -38,7 +38,14 @@ def _pct(value, digits: int = 2) -> str:
     return f"{_f(value, digits)} %"
 
 
-def _table(document: Document, headers: list[str], rows: list[list[str]], cant_split: bool = False) -> None:
+def _set_keep_next(row) -> None:
+    """Mark every paragraph in a table row with w:keepNext (keep with following row)."""
+    for cell in row.cells:
+        for paragraph in cell.paragraphs:
+            paragraph._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
+
+
+def _table(document: Document, headers: list[str], rows: list[list[str]], cant_split: bool = False, keep_together: bool = False) -> None:
     table = document.add_table(rows=1, cols=len(headers))
     table.style = "Light Grid Accent 1"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -60,6 +67,11 @@ def _table(document: Document, headers: list[str], rows: list[list[str]], cant_s
             for paragraph in cells[index].paragraphs:
                 for run in paragraph.runs:
                     run.font.size = Pt(9)
+    if keep_together:
+        # Push the whole table to the next page if it does not fit: every
+        # paragraph of every row except the last keeps with what follows.
+        for table_row in table.rows[:-1]:
+            _set_keep_next(table_row)
 
 
 def _error_cell(value: object) -> str:
@@ -87,6 +99,17 @@ def _figure(document: Document, path: Path, caption: str, width: float = 6.2) ->
     paragraph.runs[0].font.size = Pt(9)
 
 
+def _threshold_cell(value: object) -> str:
+    """Render a threshold; NaN/missing values (macro/micro aggregates) become an em dash."""
+    if value is None:
+        return "—"
+    if isinstance(value, float) and value != value:  # NaN
+        return "—"
+    if str(value).strip().lower() in ("nan", ""):
+        return "—"
+    return _f(value, 2)
+
+
 def _metrics_rows(payload: dict) -> list[list[str]]:
     rows = []
     for row in payload.get("metrics_test", []):
@@ -99,7 +122,7 @@ def _metrics_rows(payload: dict) -> list[list[str]]:
                 _f(row["recall"]),
                 _f(row["f1"]),
                 str(int(row["support"])),
-                _f(row["threshold"], 2),
+                _threshold_cell(row["threshold"]),
             ]
         )
     return rows
@@ -345,6 +368,13 @@ def build_docx(
         f"its best epoch ({int(train.get('best_epoch', 0))}). The checkpoint "
         "with the best validation macro AUROC is kept."
     )
+    _figure(
+        document,
+        figures_root / "architecture_diagram.png",
+        "Figure 2. ResNet1D architecture (base configuration). Channel widths "
+        "32/64/128/128; SE variant adds channel attention (r=16).",
+        width=5.3,
+    )
     document.add_paragraph(
         "Decision thresholds are selected per class by maximising F1 on the validation "
         "split over a grid from 0.05 to 0.95 in steps of 0.01, frozen in thresholds.json, "
@@ -375,6 +405,9 @@ def build_docx(
         document,
         ["Label", "AUROC", "AUPRC", "Precision", "Recall", "F1", "Support", "Threshold"],
         _metrics_rows(payload),
+    )
+    document.add_paragraph(
+        "— = not applicable (macro/micro aggregate over per-class thresholds)."
     )
     document.add_paragraph("Table 4. Macro and micro aggregates.")
     _table(
@@ -412,12 +445,12 @@ def build_docx(
         "recordings is unchanged, but the operating point moves towards the metric that was "
         "optimised. This is why both scenarios are reported."
     )
-    _figure(document, figures_dir / "roc_test.png", "Figure 2. ROC curves per class (test).")
-    _figure(document, figures_dir / "pr_test.png", "Figure 3. Precision-recall curves per class (test).")
+    _figure(document, figures_dir / "roc_test.png", "Figure 3. ROC curves per class (test).")
+    _figure(document, figures_dir / "pr_test.png", "Figure 4. Precision-recall curves per class (test).")
     _figure(
         document,
         figures_dir / "confusion_test.png",
-        "Figure 4. Confusion matrices per class at the selected thresholds.",
+        "Figure 5. Confusion matrices per class at the selected thresholds.",
     )
 
     if comparison:
@@ -461,11 +494,13 @@ def build_docx(
                     "-",
                 ]
             )
-        document.add_paragraph("Table 5. Six runs under identical data, split and budget (test).")
+        caption = document.add_paragraph("Table 5. Six runs under identical data, split and budget (test).")
+        caption._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
         _table(
             document,
             ["Run", "Macro AUROC", "Macro F1", "HYP F1"],
             comparison_rows,
+            keep_together=True,
         )
         document.add_paragraph(
             "Note: all pairwise macro-AUROC 95% bootstrap CIs overlap, so no run is "
@@ -582,13 +617,13 @@ def build_docx(
     _figure(
         document,
         figures_root / "saliency" / "gradcam_case_01901_fn_MI.png",
-        "Figure 5. Grad-CAM overlay, case 1901 (MI missed). Saliency is suggestive, not causal.",
+        "Figure 6. Grad-CAM overlay, case 1901 (MI missed). Saliency is suggestive, not causal.",
         width=4.6,
     )
     _figure(
         document,
         figures_root / "saliency" / "gradcam_control_00009_top.png",
-        "Figure 6. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
+        "Figure 7. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
         width=4.6,
     )
     if quality:

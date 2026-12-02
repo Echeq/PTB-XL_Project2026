@@ -271,7 +271,7 @@ def build_pptx(
     _bullets(
         slide,
         [
-            f"{optimizer_label} · lr {hyper.get('lr', 0.001)} · "
+            f"{optimizer_label} · learning rate {hyper.get('lr', 0.001)} · "
             f"weight decay {hyper.get('weight_decay', 0.0001)}",
             f"Batch {hyper.get('batch_size', 64)} · up to {hyper.get('epochs', 40)} epochs · "
             f"cosine decay · patience {hyper.get('patience', 8)}",
@@ -413,6 +413,9 @@ def build_pptx(
             f"({error_rate_pct:.2f} %)",
             "F1-tuned thresholds (lowered for rare classes) make this expected — "
             "per-class F1 and AUROC are the relevant lens",
+            "Documented hypothesis (case 1901): confident miss — "
+            "pattern not represented or label ambiguity "
+            "(suggestive, not causal)",
         ],
         left=6.3,
         width=6.4,
