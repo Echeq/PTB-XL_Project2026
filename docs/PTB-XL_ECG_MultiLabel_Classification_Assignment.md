@@ -10,7 +10,7 @@
 | Dataset | PTB-XL, v1.0.3 recommended |
 | Grading | In-class presentation 30 points; code 40 points; Word report 30 points |
 
-> English translation of `PTB-XL_ECG多标签分类课程作业任务书.docx`. Required submission filenames are retained in Chinese.
+> English translation of `docs/PTB-XL_ECG多标签分类课程作业任务书.docx`. Required submission filenames are retained in Chinese.
 
 ## 1. Project Background and Objectives
 
