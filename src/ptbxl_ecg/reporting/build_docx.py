@@ -133,7 +133,7 @@ def build_docx(
     out_path: str | Path,
     author: str = "Student Name",
     student_id: str = "Student ID",
-    course: str = "Deep Learning — Course Project",
+    course: str = "Medical AI — Course Project",
     reports_dir: str | Path = "reports",
 ) -> Path:
     run_dir = Path(run_dir)
