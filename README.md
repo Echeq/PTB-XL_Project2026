@@ -209,3 +209,12 @@ supports annotation/ambiguity as a main source of residual error.
   <https://doi.org/10.1038/s41597-020-0495-6>
 - Goldberger, A. et al. PhysioNet. <https://physionet.org/content/ptb-xl/1.0.3/>
 - scikit-learn, PyTorch, WFDB, NumPy, pandas, SciPy, Matplotlib.
+
+---
+
+## 10. History note
+
+Repository history was rewritten on 2026-12-02 to remove generated deliverables
+and report assets (`dist/`, `reports/`) from all commits. Commit hashes recorded
+in `runs/*/git_commit.txt` and docs dated before 2026-12-02 refer to
+pre-rewrite history and are kept for local provenance only.
