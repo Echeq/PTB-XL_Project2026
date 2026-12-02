@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Repository state
-- Contains the Chinese assignment brief `docs/PTB-XL_ECG多标签分类课程作业任务书.docx` and its English translation `docs/PTB-XL_ECG_MultiLabel_Classification_Assignment.md`.
+- The Chinese assignment brief `docs/PTB-XL_ECG多标签分类课程作业任务书.docx` and its English translation `dist/local/PTB-XL_ECG_MultiLabel_Classification_Assignment.md` are kept LOCALLY as source-of-truth references; they are NOT part of the public repo.
 - `docs/README.md` indexes the working documentation (all in English): objective, requirements, plan, priorities, architecture/data contracts, label construction, evaluation protocol, deliverables checklist, ADRs/risks, and setup commands. Read those before writing code, and keep them consistent with what you build.
 - Implemented: installable package `src/ptbxl_ecg/` (core, domain, data, models, training, evaluation, cli), CLI `ptbxl-ecg` (`check-data`, `prepare`, `train`, `evaluate`), 33 passing tests, `requirements.txt`, YAML configs.
 - A verified end-to-end smoke run exists at `runs/smoke/` (1,024 records, 2 epochs). It validates the pipeline only; it is not a reportable result.
