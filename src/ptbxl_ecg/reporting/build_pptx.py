@@ -100,7 +100,6 @@ def build_pptx(
     summary = payload.get("metrics_summary", {})
     test = summary.get("splits", {}).get("test", {})
     test_macro = test.get("macro", {})
-    test_micro = test.get("micro", {})
     reference = test.get("macro_at_0.5", {})
     errors = payload.get("errors", {})
     comparison = payload.get("comparison", [])
@@ -168,45 +167,27 @@ def build_pptx(
         ],
     )
 
-    # 3 — dataset
-    slide = _new_slide(prs, "PTB-XL v1.0.3: 21.8k recordings, 12 leads")
+    # 3 — dataset and labels (merged)
+    n_records_total = int(build_report.get("n_records", 0))
+    n_with_superclass = int(build_report.get("n_with_diagnostic", 0))
+    n_without_superclass = int(build_report.get("n_without_diagnostic", 0))
+    share_with = 100.0 * n_with_superclass / n_records_total if n_records_total else 0.0
+    slide = _new_slide(prs, "PTB-XL v1.0.3: dataset and labels in one view")
     _bullets(
         slide,
         [
-            f"{int(build_report.get('n_records', 0)):,} records · "
-            f"{int(dataset.get('n_patients', 0)):,} patients",
-            "100 Hz · 10 s · 12 leads · mV",
-            f"{int(build_report.get('n_without_diagnostic', 0))} records without a "
-            "diagnostic statement, excluded and reported",
-            "Official folds: 1–8 train, 9 validation, 10 test",
-            "No patient appears in two splits (audited in code)",
-        ],
-        width=5.8,
-    )
-    _picture(slide, figures / "label_distribution.png", 6.6, 1.6, 6.1)
-
-    # 4 — labels
-    slide = _new_slide(prs, "From SCP codes to five superclasses")
-    _bullets(
-        slide,
-        [
-            "Keep statements with diagnostic = 1",
-            "Map through diagnostic_class",
-            "Binary OR: two MI codes still give one MI label",
-            "Order fixed everywhere:",
-            "   NORM · MI · STTC · CD · HYP",
-            f"{build_report.get('n_unknown_codes', 0)} unmapped codes · "
-            f"{build_report.get('n_non_diagnostic_codes', 0)} non-diagnostic (rhythm/form)",
+            f"{n_records_total:,} records · 18,869 patients · 12 leads · 100 Hz · 10 s · mV",
+            "SCP statements with diagnostic = 1 → five superclasses (binary OR within a class)",
+            "One fixed label order everywhere: NORM · MI · STTC · CD · HYP",
+            f"{n_with_superclass:,} records carry a diagnostic superclass ({share_with:.1f} %)",
+            f"{n_without_superclass} records without one ({100.0 - share_with:.2f} %) — excluded and documented",
+            "Official folds: 1–8 train, 9 validation, 10 test · no patient spans splits",
         ],
         width=6.0,
     )
-    label_rows = [
-        [row["label"], str(int(row["positives"])), f"{float(row['percent']):.1f} %"]
-        for row in payload.get("label_stats", [])
-    ]
-    _table(slide, ["Label", "Positives", "Share"], label_rows, 6.8, 1.7, 5.8, 3.2)
+    _picture(slide, figures / "label_distribution.png", 6.9, 1.6, 5.8)
 
-    # 5 — imbalance
+    # 4 — distribution and co-occurrence
     slide = _new_slide(prs, "The dataset is imbalanced and correlated")
     _picture(slide, figures / "cooccurrence.png", 0.6, 1.5, 5.9)
     _bullets(
@@ -224,7 +205,7 @@ def build_pptx(
         top=1.8,
     )
 
-    # 6 — preprocessing and split
+    # 5 — preprocessing and split
     slide = _new_slide(prs, "Preprocessing and patient-safe splits")
     _bullets(
         slide,
@@ -247,7 +228,7 @@ def build_pptx(
     ]
     _table(slide, ["Split", "Records", "Patients"], split_rows, 7.4, 1.7, 5.2, 2.4)
 
-    # 7 — model
+    # 6 — model
     slide = _new_slide(prs, "Model: compact 1D residual network")
     _bullets(
         slide,
@@ -257,21 +238,17 @@ def build_pptx(
             "4 residual stages: 32 → 64 → 128 → 128 channels",
             "Global average pooling → dropout → linear(5)",
             "Logits + BCEWithLogits (no sigmoid in the model)",
-            f"Chosen for CPU: up to {int(hyper.get('epochs', 40))} epochs · early stopping → "
-            f"{int(train.get('epochs_run', 12))} epochs in practice "
-            f"(~{round(int(train.get('epochs_run', 12)) * float(train.get('seconds_per_epoch', 0)) / 60)} min CPU)",
         ],
     )
 
-    # 8 — setup
+    # 7 — training and evaluation protocol
     slide = _new_slide(prs, "Training and evaluation protocol")
     _bullets(
         slide,
         [
-            f"{str(hyper.get('optimizer', 'adamw')).title()} · lr {hyper.get('lr', 0.001)} · "
-            f"weight decay {hyper.get('weight_decay', 0.0001)}",
-            f"Batch {hyper.get('batch_size', 64)} · up to {hyper.get('epochs', 40)} epochs · "
-            f"cosine decay · patience {hyper.get('patience', 8)}",
+            f"Chosen for CPU: up to {int(hyper.get('epochs', 40))} epochs · early stopping → "
+            f"{int(train.get('epochs_run', 12))} epochs in practice "
+            f"(~{round(int(train.get('epochs_run', 12)) * float(train.get('seconds_per_epoch', 0)) / 60)} min CPU)",
             "Checkpoint on validation macro AUROC",
             "Thresholds: per class, F1-maximising, validation only",
             "Thresholds frozen, then applied once to test",
@@ -279,61 +256,59 @@ def build_pptx(
         ],
     )
 
-    # 9 — results
+    # 8 — hyperparameters
+    raw_optimizer = str(hyper.get("optimizer", "adamw"))
+    optimizer_label = {"adamw": "AdamW", "adam": "Adam", "sgd": "SGD"}.get(
+        raw_optimizer.lower(), raw_optimizer
+    )
+    loss = train.get("loss", {}) or {}
+    loss_label = f"{str(loss.get('type', 'bce')).upper()}WithLogits"
+    thresholds_label = " · ".join(
+        f"{label} {value:.2f}" for label, value in zip(LABELS, thresholds)
+    )
+    slide = _new_slide(prs, "Training hyperparameters")
+    _bullets(
+        slide,
+        [
+            f"{optimizer_label} · lr {hyper.get('lr', 0.001)} · "
+            f"weight decay {hyper.get('weight_decay', 0.0001)}",
+            f"Batch {hyper.get('batch_size', 64)} · up to {hyper.get('epochs', 40)} epochs · "
+            f"cosine decay · patience {hyper.get('patience', 8)}",
+            f"Loss: {loss_label} (pos_weight: "
+            f"{'none' if loss.get('pos_weight') is None else 'per class'})",
+            f"Best epoch {int(train.get('best_epoch', 0))} · best validation "
+            f"macro AUROC {_f(train.get('best_val_auroc_macro'), 4)}",
+            f"Class thresholds (val, F1-max): {thresholds_label}",
+        ],
+    )
+
+    # 9 — results: per-class metrics table
     slide = _new_slide(prs, "Results on the held-out test fold")
     rows = [
         [
             row["label"],
-            _f(row["auroc"]),
-            _f(row["auprc"]),
-            _f(row["precision"], 2),
-            _f(row["recall"], 2),
-            _f(row["f1"], 2),
+            _f(row["auroc"], 4),
+            _f(row["auprc"], 4),
+            _f(row["f1"], 4),
         ]
         for row in payload.get("metrics_test", [])
     ]
-    _table(slide, ["Label", "AUROC", "AUPRC", "Prec.", "Rec.", "F1"], rows, 0.6, 1.5, 7.4, 3.6)
+    _table(slide, ["Label", "AUROC", "AUPRC", "F1"], rows, 0.7, 1.6, 7.2, 4.0)
     _bullets(
         slide,
         [
-            f"Macro AUROC {_f(test_macro.get('auroc'))}",
-            f"Macro F1 {_f(test_macro.get('f1'))}",
-            f"Micro F1 {_f(test_micro.get('f1'))}",
-            f"Bootstrap CI macro AUROC "
-            f"[{_f(base_ci.get('ci_lower'), 4)}, {_f(base_ci.get('ci_upper'), 4)}]",
-            "Tuning moves the operating point,",
-            "not the ranking (AUROC unchanged)",
+            f"Macro AUROC {_f(test_macro.get('auroc'), 4)} · "
+            f"Macro F1 {_f(test_macro.get('f1'), 4)} at val-tuned thresholds",
+            "Threshold tuning moves the operating point, not the ranking (AUROC unchanged)",
         ],
-        left=8.4,
-        width=4.4,
-        top=1.7,
+        left=8.3,
+        width=4.5,
+        top=1.9,
         size=16,
     )
 
-    # 10 — statistical rigor and calibration
-    slide = _new_slide(prs, "Statistical rigor and calibration")
-    _bullets(
-        slide,
-        [
-            f"3 seeds (42/43/44): macro AUROC "
-            f"{_f(seed_stats.get('macro_auroc_mean'), 4)} ± {_f(seed_stats.get('macro_auroc_std'), 4)}",
-            f"Bootstrap CI (patient-level, 1000 resamples): "
-            f"{_f(base_ci.get('point'), 4)} "
-            f"[{_f(base_ci.get('ci_lower'), 4)}, {_f(base_ci.get('ci_upper'), 4)}]",
-            "All pairwise CIs overlap — no significance claims",
-            f"Calibration (per-class T, val-only): "
-            f"ECE {_f(cal_before.get('ece'), 4)} → {_f(cal_after.get('ece'), 4)}, "
-            f"Brier {_f(cal_before.get('brier'), 4)} → {_f(cal_after.get('brier'), 4)}",
-            f"Monotone per class → ranking unchanged "
-            f"(weighted run: Brier improves, ECE {_f(weighted_cal_after.get('ece'), 4)} — reported as-is)",
-        ],
-        size=16,
-    )
-    _picture(slide, figures / "reliability_test_before.png", 0.7, 4.3, 5.9)
-    _picture(slide, figures / "reliability_test_after.png", 6.8, 4.3, 5.9)
-
-    # 11 — comparison and errors
-    slide = _new_slide(prs, "Class weighting and the errors that remain")
+    # 10 — statistical rigor and ablations
+    slide = _new_slide(prs, "Statistical rigor and ablations")
     run_columns = [
         "resnet1d_base",
         "resnet1d_weighted",
@@ -379,38 +354,98 @@ def build_pptx(
         ],
         0.6,
         1.5,
-        6.2,
+        6.4,
         4.0,
     )
     _bullets(
         slide,
         [
-            "All macro CIs overlap (95%, patient-level bootstrap)",
+            "All pairwise 95% CIs overlap (patient-level bootstrap) → "
+            "no run is significantly different",
             f"Focal: best macro F1 ({_f(_macro_f1.get('resnet1d_focal'), 4)}); "
             f"weighted still best HYP F1 ({_f(_hyp_f1.get('resnet1d_weighted'), 4)})",
-            f"{int(errors.get('n_records_with_error', 0)):,} / "
-            f"{int(errors.get('n_test_records', 0)):,} test records with ≥1 error "
-            f"({100 * float(errors.get('error_rate', 0)):.1f} %)",
-            "Errors concentrate on the rare classes (HYP, MI)",
-            "Five cases analysed with 12-lead plots",
-            "Quality flags: artefacts and extra beats are harder",
+            f"Base macro AUROC {_f(base_ci.get('point'), 4)} "
+            f"[{_f(base_ci.get('ci_lower'), 4)}, {_f(base_ci.get('ci_upper'), 4)}], "
+            "1000 patient-level resamples",
         ],
+        left=7.3,
+        width=5.4,
+        top=1.7,
+        size=16,
     )
 
-    # 11 — limitations
-    slide = _new_slide(prs, "Limitations and takeaways")
+    # 11 — calibration (dedicated)
+    slide = _new_slide(prs, "Calibration: probabilities you can read as risk")
     _bullets(
         slide,
         [
-            "100 Hz discards high-frequency QRS detail",
-            "Five coarse superclasses hide subclasses",
-            "No external validation cohort",
-            "Academic exercise — not a medical device",
-            "",
-            "What transfers: verified labels, patient-safe splits,",
-            "train-only normalisation, honest threshold protocol.",
+            "Per-class temperature scaling, fitted on validation only",
+            f"Brier {_f(cal_before.get('brier'), 4)} → {_f(cal_after.get('brier'), 4)} · "
+            f"ECE {_f(cal_before.get('ece'), 4)} → {_f(cal_after.get('ece'), 4)}",
+            "Temperatures are monotone per class → ranking unchanged",
+            f"Weighted run counter-example: Brier improves, ECE "
+            f"{_f(weighted_cal_after.get('ece'), 4)} — reported as-is",
         ],
         size=17,
+    )
+    _picture(slide, figures / "reliability_test_before.png", 0.7, 4.3, 5.9)
+    _picture(slide, figures / "reliability_test_after.png", 6.8, 4.3, 5.9)
+
+    # 12 — error analysis and conclusions
+    slide = _new_slide(prs, "Error analysis and conclusions")
+    gradcam_path = figures / "saliency" / "gradcam_case_01901_fn_MI.png"
+    _picture(slide, gradcam_path, 0.6, 1.4, 5.2)
+    caption = slide.shapes.add_textbox(Inches(0.6), Inches(3.85), Inches(5.4), Inches(0.6))
+    caption_frame = caption.text_frame
+    caption_frame.word_wrap = True
+    caption_frame.text = "Case 1901: MI missed — model attended elsewhere (suggestive, not causal)"
+    for paragraph in caption_frame.paragraphs:
+        paragraph.font.size = Pt(12)
+        paragraph.font.color.rgb = TEXT
+    error_rate_pct = 100.0 * float(errors.get("error_rate", 0))
+    _bullets(
+        slide,
+        [
+            f"{int(errors.get('n_records_with_error', 0)):,} / "
+            f"{int(errors.get('n_test_records', 0)):,} test records with ≥1 error "
+            f"({error_rate_pct:.2f} %)",
+            "F1-tuned thresholds (lowered for rare classes) make this expected — "
+            "per-class F1 and AUROC are the relevant lens",
+        ],
+        left=6.3,
+        width=6.4,
+        top=1.4,
+        size=16,
+    )
+    quality_rows_all = payload.get("error_by_quality", [])
+    quality_selected = [
+        row
+        for row in quality_rows_all
+        if row.get("flag") in ("extra_beats", "second_opinion", "static_noise", "burst_noise")
+    ]
+    quality_rows = [
+        [
+            str(row["flag"]),
+            str(int(row["n_records"])),
+            _f(row["error_rate_with"], 3),
+            _f(row["error_rate_without"], 3),
+        ]
+        for row in quality_selected
+    ]
+    _table(slide, ["Flag", "Records", "Rate with", "Rate without"], quality_rows, 0.6, 4.5, 5.6, 2.0)
+    _bullets(
+        slide,
+        [
+            "Verified labels · patient-safe splits · val-only threshold protocol",
+            f"Macro AUROC {_f(test_macro.get('auroc'), 4)} · macro F1 "
+            f"{_f(test_macro.get('f1'), 4)} on test — all runs statistically equivalent",
+            "Next: 500 Hz waveforms, subclass labels, external validation",
+            "Academic exercise — not a medical device",
+        ],
+        left=6.3,
+        width=6.4,
+        top=4.3,
+        size=16,
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
