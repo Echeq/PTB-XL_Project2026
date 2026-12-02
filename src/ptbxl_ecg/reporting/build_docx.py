@@ -319,7 +319,7 @@ def build_docx(
     _figure(
         document,
         figures_root / "label_distribution.png",
-        "Figure 2. Distribution of the five diagnostic superclasses.",
+        "Figure 1. Distribution of the five diagnostic superclasses.",
     )
 
     # ---------------- 4 method ----------------
@@ -412,12 +412,12 @@ def build_docx(
         "recordings is unchanged, but the operating point moves towards the metric that was "
         "optimised. This is why both scenarios are reported."
     )
-    _figure(document, figures_dir / "roc_test.png", "Figure 3. ROC curves per class (test).")
-    _figure(document, figures_dir / "pr_test.png", "Figure 4. Precision-recall curves per class (test).")
+    _figure(document, figures_dir / "roc_test.png", "Figure 2. ROC curves per class (test).")
+    _figure(document, figures_dir / "pr_test.png", "Figure 3. Precision-recall curves per class (test).")
     _figure(
         document,
         figures_dir / "confusion_test.png",
-        "Figure 5. Confusion matrices per class at the selected thresholds.",
+        "Figure 4. Confusion matrices per class at the selected thresholds.",
     )
 
     if comparison:
@@ -582,13 +582,13 @@ def build_docx(
     _figure(
         document,
         figures_root / "saliency" / "gradcam_case_01901_fn_MI.png",
-        "Figure 6. Grad-CAM overlay, case 1901 (MI missed). Saliency is suggestive, not causal.",
+        "Figure 5. Grad-CAM overlay, case 1901 (MI missed). Saliency is suggestive, not causal.",
         width=4.6,
     )
     _figure(
         document,
         figures_root / "saliency" / "gradcam_control_00009_top.png",
-        "Figure 7. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
+        "Figure 6. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
         width=4.6,
     )
     if quality:
@@ -673,7 +673,11 @@ def build_docx(
         "Goldberger, A. et al. (2000). PhysioBank, PhysioToolkit and PhysioNet. Circulation, "
         "101(23), e215–e220.",
     ):
-        document.add_paragraph(reference, style="List Number")
+        paragraph = document.add_paragraph(reference, style="List Number")
+        # Single-space the reference list: keep every entry, no content cuts.
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.line_spacing = 1.0
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     document.save(out_path)
