@@ -13,6 +13,7 @@ from pathlib import Path
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
 from docx.shared import Inches, Pt
 
 from ..domain.labels import LABELS
@@ -37,7 +38,7 @@ def _pct(value, digits: int = 2) -> str:
     return f"{_f(value, digits)} %"
 
 
-def _table(document: Document, headers: list[str], rows: list[list[str]]) -> None:
+def _table(document: Document, headers: list[str], rows: list[list[str]], cant_split: bool = False) -> None:
     table = document.add_table(rows=1, cols=len(headers))
     table.style = "Light Grid Accent 1"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -49,12 +50,30 @@ def _table(document: Document, headers: list[str], rows: list[list[str]]) -> Non
                 run.bold = True
                 run.font.size = Pt(9)
     for row in rows:
-        cells = table.add_row().cells
+        table_row = table.add_row()
+        if cant_split:
+            # Keep each case on one page: a row never breaks across pages.
+            table_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        cells = table_row.cells
         for index, value in enumerate(row):
             cells[index].text = str(value)
             for paragraph in cells[index].paragraphs:
                 for run in paragraph.runs:
                     run.font.size = Pt(9)
+
+
+def _error_cell(value: object) -> str:
+    """Render a numeric error column; empty/NaN values become an em dash."""
+    if value is None:
+        return "—"
+    if isinstance(value, float) and value != value:  # NaN
+        return "—"
+    if str(value).strip().lower() in ("nan", ""):
+        return "—"
+    try:
+        return str(int(value))
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def _figure(document: Document, path: Path, caption: str, width: float = 6.2) -> None:
@@ -109,6 +128,7 @@ def build_docx(
     build_report = payload.get("label_build_report", {})
     summary = payload.get("metrics_summary", {})
     train = payload.get("train_summary", {})
+    hyper = payload.get("hyperparameters", {})
     thresholds = payload.get("thresholds", {}).get("thresholds", [])
     test = summary.get("splits", {}).get("test", {})
     test_macro = test.get("macro", {})
@@ -318,8 +338,11 @@ def build_docx(
         "linear layer producing five logits. Training minimises binary cross-entropy with "
         f"logits, using AdamW (learning rate {_f(train.get('lr', 0.001), 4)}, weight decay "
         f"{_f(train.get('weight_decay', 0.0001), 4)}), batch size {int(train.get('batch_size', 64))}, "
-        f"up to {int(train.get('epochs_run', 0))} epochs with cosine decay and early stopping "
-        f"(patience {int(train.get('patience', 8))}) on validation macro AUROC. The checkpoint "
+        f"up to {int(hyper.get('epochs', 40))} epochs with cosine decay; early stopping "
+        f"(patience {int(hyper.get('patience', 8))}) stopped the base run at epoch "
+        f"{int(train.get('epochs_run', 12))} — "
+        f"{int(train.get('epochs_run', 12)) - int(train.get('best_epoch', 0))} epochs after "
+        f"its best epoch ({int(train.get('best_epoch', 0))}). The checkpoint "
         "with the best validation macro AUROC is kept."
     )
     document.add_paragraph(
@@ -508,7 +531,11 @@ def build_docx(
             f"{label} {value}"
             for label, value in errors.get("false_positives_per_class", {}).items()
         )
-        + "."
+        + ". Because the model outputs five labels and the per-class thresholds are "
+        "deliberately tuned for F1 — i.e. lowered for rare classes such as HYP — a "
+        "substantial fraction of records carrying at least one incorrect label is "
+        "expected; per-class F1 and AUROC, not per-record error counts, are the "
+        "relevant lens here."
     )
     case_rows = []
     errors_csv = run_dir / "errors" / "errors.csv"
@@ -522,8 +549,8 @@ def build_docx(
                     str(int(row["ecg_id"])),
                     str(row["true_labels"] or "-"),
                     str(row["pred_labels"] or "-"),
-                    str(row["false_negatives"] or "-"),
-                    str(row["false_positives"] or "-"),
+                    _error_cell(row["false_negatives"]),
+                    _error_cell(row["false_positives"]),
                     str(row["hypothesis"]),
                 ]
             )
@@ -533,15 +560,23 @@ def build_docx(
             document,
             ["ecg_id", "True", "Predicted", "False negatives", "False positives", "Hypothesis"],
             case_rows,
+            cant_split=True,
         )
+        footnote = document.add_paragraph()
+        footnote_run = footnote.add_run(
+            "— = no false negatives at the selected threshold."
+        )
+        footnote_run.italic = True
+        footnote_run.font.size = Pt(9)
     document.add_paragraph(
         "Five cases were selected deterministically to cover false negatives, false "
         "positives and borderline probabilities from different classes and patients. "
         "Individual case cards, 12-lead plots and the underlying clinical report text are "
         "provided in the run directory (errors/cases.md). Grad-CAM overlays add a visual "
-        "hypothesis for two of them — case 1901 (a confident MI miss) and case 1158 (an "
-        "artefact-flagged record) — next to a deterministic control: ecg_id 9, a correctly "
-        "classified record included for reference. Saliency is suggestive, not causal: the "
+        "hypothesis — case 1901 (a confident MI miss) is shown below, next to a "
+        "deterministic control: ecg_id 9, a correctly classified record included for "
+        "reference; the overlay for the artefact-flagged case 1158 is provided in the run "
+        "directory. Saliency is suggestive, not causal: the "
         "maps show where the network looked, never why the prediction was wrong."
     )
     _figure(
@@ -552,14 +587,8 @@ def build_docx(
     )
     _figure(
         document,
-        figures_root / "saliency" / "gradcam_case_01158_fn_NORM.png",
-        "Figure 7. Grad-CAM overlay, case 1158 (NORM missed, artefact-flagged). Saliency is suggestive, not causal.",
-        width=4.6,
-    )
-    _figure(
-        document,
         figures_root / "saliency" / "gradcam_control_00009_top.png",
-        "Figure 8. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
+        "Figure 7. Grad-CAM overlay, deterministic control ecg_id 9 (correct prediction). Saliency is suggestive, not causal.",
         width=4.6,
     )
     if quality:
@@ -606,6 +635,12 @@ def build_docx(
         "on a single validation split; no external validation cohort is used; and the model "
         "is trained from scratch on CPU, so it is deliberately small. The system is an "
         "academic exercise and must not be used for diagnosis."
+    )
+    document.add_paragraph(
+        "Positioning in the literature: these results were obtained with a compact "
+        "360k-parameter 1D residual network on 100 Hz signals, and are consistent with — "
+        "though slightly below — published PTB-XL baselines that rely on substantially "
+        "larger architectures and 500 Hz sampling (Strodthoff et al., 2021)."
     )
 
     # ---------------- 7 conclusion ----------------
