@@ -131,8 +131,8 @@ def _metrics_rows(payload: dict) -> list[list[str]]:
 def build_docx(
     run_dir: str | Path,
     out_path: str | Path,
-    author: str = "Student Name",
-    student_id: str = "Student ID",
+    author: str = "CHEN QIU ELVIS ENRIQUE (陈昌发)",
+    student_id: str = "软工2401班 · Student ID: I202320150",
     course: str = "Medical AI — Course Project",
     reports_dir: str | Path = "reports",
 ) -> Path:

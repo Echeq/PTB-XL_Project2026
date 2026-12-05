@@ -76,8 +76,8 @@ def _picture(slide, path: Path, left: float, top: float, width: float) -> None:
 def build_pptx(
     run_dir: str | Path,
     out_path: str | Path,
-    author: str = "Student Name",
-    student_id: str = "Student ID",
+    author: str = "CHEN QIU ELVIS ENRIQUE (陈昌发)",
+    student_id: str = "软工2401班 · Student ID: I202320150",
     reports_dir: str | Path = "reports",
 ) -> Path:
     run_dir = Path(run_dir)
