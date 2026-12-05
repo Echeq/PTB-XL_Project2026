@@ -93,16 +93,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doc.add_argument("--run", type=Path, required=True)
     doc.add_argument("--out", type=Path, default=Path("01_实验报告.docx"))
-    doc.add_argument("--author", default="Student Name")
-    doc.add_argument("--student-id", default="Student ID")
+    doc.add_argument("--author", default="CHEN QIU ELVIS ENRIQUE (陈昌发)")
+    doc.add_argument("--student-id", default="软工2401班 · Student ID: I202320150")
 
     ppt = subparsers.add_parser(
         "build-slides", parents=[common], help="generate the slide deck"
     )
     ppt.add_argument("--run", type=Path, required=True)
     ppt.add_argument("--out", type=Path, default=Path("02_汇报PPT.pptx"))
-    ppt.add_argument("--author", default="Student Name")
-    ppt.add_argument("--student-id", default="Student ID")
+    ppt.add_argument("--author", default="CHEN QIU ELVIS ENRIQUE (陈昌发)")
+    ppt.add_argument("--student-id", default="软工2401班 · Student ID: I202320150")
 
     pkg = subparsers.add_parser(
         "package", parents=[common], help="build the submission zip"
