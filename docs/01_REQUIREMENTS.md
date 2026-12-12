@@ -80,7 +80,7 @@ published). On conflict, the `.docx` wins.
 | NFR-03 | Python 3.12 | 3.14 has no PyTorch wheels; environment built with `uv` |
 | NFR-04 | No absolute paths | data root comes from `--data-root` or YAML |
 | NFR-05 | Traceability | log file + `pip freeze` + MD5 of the metadata tables |
-| NFR-06 | Minimum tests | labels, splits, metrics, preprocessing (19 tests today) |
+| NFR-06 | Minimum tests | labels, splits, metrics, preprocessing (87 tests today) |
 | NFR-07 | Documented cost | seconds/epoch and total time reported in the report |
 | NFR-08 | Licence | quote the licence exactly as shown on PhysioNet (CC BY 4.0) |
 
