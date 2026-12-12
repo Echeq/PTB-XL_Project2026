@@ -321,12 +321,17 @@ def plot_saliency_overlay(
     path: str | Path,
     sampling_rate: float = SAMPLING_RATE_HZ,
     footnote: str = CAVEAT,
+    fontsize_scale: float = 1.0,
+    figsize: tuple[float, float] = (11, 7),
+    dpi: int = 170,
 ) -> Path:
     """Overlay a ``(12, T)`` saliency map on the 12-lead signal.
 
     Layout follows the 12-lead case plots of :mod:`ptbxl_ecg.analysis.errors`
     (6 rows x 2 columns). Per lead, the importance curve is drawn as a
     horizontal colour strip behind the trace (bright = high importance).
+    ``fontsize_scale``/``figsize``/``dpi`` let a paper variant be re-rendered
+    with larger text; the defaults reproduce the original figures.
     """
     signal = np.asarray(signal, dtype=np.float32)
     saliency = np.clip(np.asarray(saliency, dtype=np.float32), 0.0, 1.0)
@@ -334,7 +339,7 @@ def plot_saliency_overlay(
         raise ValueError(f"signal {signal.shape} and saliency {saliency.shape} differ")
 
     seconds = np.arange(signal.shape[1]) / float(sampling_rate)
-    fig, axes = plt.subplots(6, 2, figsize=(11, 7), sharex=True)
+    fig, axes = plt.subplots(6, 2, figsize=figsize, sharex=True)
     for index, lead in enumerate(LEADS):
         trace = signal[index]
         axis = axes[index % 6, index // 6]
@@ -355,17 +360,17 @@ def plot_saliency_overlay(
             origin="lower",
         )
         axis.plot(seconds, trace, linewidth=0.8, color="C0", zorder=3)
-        axis.set_ylabel(lead, fontsize=8, rotation=0, labelpad=12)
-        axis.tick_params(labelsize=7)
+        axis.set_ylabel(lead, fontsize=8 * fontsize_scale, rotation=0, labelpad=12)
+        axis.tick_params(labelsize=7 * fontsize_scale)
         axis.grid(alpha=0.2, zorder=4)
     axes[-1, 0].set_xlabel("Time (s)")
     axes[-1, 1].set_xlabel("Time (s)")
-    fig.suptitle(title, fontsize=10)
-    fig.text(0.01, 0.01, footnote, fontsize=8, style="italic", ha="left")
+    fig.suptitle(title, fontsize=10 * fontsize_scale)
+    fig.text(0.01, 0.01, footnote, fontsize=8 * fontsize_scale, style="italic", ha="left")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(path, dpi=170)
+    fig.savefig(path, dpi=dpi)
     plt.close(fig)
     return path
 

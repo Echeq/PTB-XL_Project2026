@@ -6,11 +6,18 @@ dropout=0.3``). Re-run with:
 
     .venv/bin/python scripts/make_architecture_diagram.py \
         --out reports/figures/resnet1d_base/architecture_diagram.png
+
+Paper variant (wider canvas, larger fonts, wrapped box labels):
+
+    .venv/bin/python scripts/make_architecture_diagram.py \
+        --out dist/paper/figures/architecture_diagram.png \
+        --scale 1.2 --fontsize 1.35 --wrap 14
 """
 
 from __future__ import annotations
 
 import argparse
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -35,11 +42,27 @@ BOX_H = 1.05
 GAP = 0.28
 
 
-def _draw(out_path: Path) -> None:
+def _wrap_label(label: str, width: int | None) -> str:
+    """Wrap every existing line of ``label`` to at most ``width`` characters."""
+    if not width:
+        return label
+    return "\n".join(textwrap.fill(line, width) for line in label.split("\n"))
+
+
+def _draw(
+    out_path: Path,
+    scale: float = 1.0,
+    fontsize: float = 1.0,
+    wrap: int | None = None,
+    dpi: int = 200,
+) -> None:
+    box_h = BOX_H if wrap is None else 1.50  # wrapped labels need taller boxes
     total_w = len(STAGES) * BOX_W + (len(STAGES) - 1) * GAP
-    fig, ax = plt.subplots(figsize=(5.5, 1.9), dpi=200)
+    fig, ax = plt.subplots(
+        figsize=(5.5 * scale, 1.9 * scale), dpi=dpi
+    )
     ax.set_xlim(-0.06, total_w + 0.06)
-    ax.set_ylim(-0.42, BOX_H + 0.60)
+    ax.set_ylim(-0.42, box_h + 0.60)
     ax.axis("off")
 
     x = 0.0
@@ -49,7 +72,7 @@ def _draw(out_path: Path) -> None:
         box = FancyBboxPatch(
             (x, 0.28),
             BOX_W,
-            BOX_H,
+            box_h,
             boxstyle="round,pad=0.02,rounding_size=0.06",
             linewidth=0.9,
             edgecolor="#4a5a6a",
@@ -58,20 +81,20 @@ def _draw(out_path: Path) -> None:
         ax.add_patch(box)
         ax.text(
             x + BOX_W / 2,
-            0.28 + BOX_H * 0.62,
-            label,
+            0.28 + box_h * 0.62,
+            _wrap_label(label, wrap),
             ha="center",
             va="center",
-            fontsize=5.4,
+            fontsize=5.4 * fontsize,
             linespacing=1.25,
         )
         ax.text(
             x + BOX_W / 2,
-            0.28 + BOX_H * 0.13,
+            0.28 + box_h * 0.12,
             shape,
             ha="center",
             va="center",
-            fontsize=5.2,
+            fontsize=5.2 * fontsize,
             color="#3a4a5a",
             style="italic",
         )
@@ -83,8 +106,8 @@ def _draw(out_path: Path) -> None:
         end = centers[index + 1] - 0.03
         ax.add_patch(
             FancyArrowPatch(
-                (start, 0.28 + BOX_H / 2),
-                (end, 0.28 + BOX_H / 2),
+                (start, 0.28 + box_h / 2),
+                (end, 0.28 + box_h / 2),
                 arrowstyle="-|>",
                 mutation_scale=7,
                 linewidth=0.9,
@@ -99,7 +122,7 @@ def _draw(out_path: Path) -> None:
         "SE variant adds channel attention (r = 16).",
         ha="center",
         va="center",
-        fontsize=5.0,
+        fontsize=5.0 * fontsize,
         color="#4a5a6a",
     )
 
@@ -116,8 +139,27 @@ def main() -> None:
         type=Path,
         default=Path("reports/figures/resnet1d_base/architecture_diagram.png"),
     )
+    parser.add_argument(
+        "--scale",
+        type=float,
+        default=1.0,
+        help="figure-size multiplier (canvas width/height); fonts stay fixed",
+    )
+    parser.add_argument(
+        "--fontsize",
+        type=float,
+        default=1.0,
+        help="font-size multiplier applied to every text element",
+    )
+    parser.add_argument(
+        "--wrap",
+        type=int,
+        default=None,
+        help="wrap box labels to at most this many characters per line",
+    )
+    parser.add_argument("--dpi", type=int, default=200)
     args = parser.parse_args()
-    _draw(args.out)
+    _draw(args.out, scale=args.scale, fontsize=args.fontsize, wrap=args.wrap, dpi=args.dpi)
     print(f"architecture diagram written to {args.out}")
 
 
