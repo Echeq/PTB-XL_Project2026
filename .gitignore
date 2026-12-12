@@ -28,5 +28,9 @@ __pycache__/
 dist/
 reports/
 
+# Local scratch output — never committed
+tmp/
+tmp_audit/
+
 # Bytecode
 *.pyc

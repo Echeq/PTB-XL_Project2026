@@ -19,10 +19,10 @@ DPI = 200
 _COLORS = plt.get_cmap("tab10").colors
 
 
-def _save(fig, path: Path) -> Path:
+def _save(fig, path: Path, dpi: int = DPI) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    fig.savefig(path, dpi=DPI)
+    fig.savefig(path, dpi=dpi)
     plt.close(fig)
     return path
 
@@ -55,9 +55,21 @@ def pr_curves(y_true: np.ndarray, y_prob: np.ndarray, path: Path) -> Path:
 
 
 def confusion_matrices(
-    y_true: np.ndarray, y_pred: np.ndarray, path: Path
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    path: Path,
+    fontsize_scale: float = 1.0,
+    figsize: tuple[float, float] | None = None,
+    dpi: int = DPI,
 ) -> Path:
-    fig, axes = plt.subplots(1, len(LABELS), figsize=(3 * len(LABELS), 3))
+    """One confusion panel per class.
+
+    ``fontsize_scale``/``figsize``/``dpi`` exist so a paper variant can be
+    re-rendered with larger text; the defaults reproduce the original figure.
+    """
+    fig, axes = plt.subplots(
+        1, len(LABELS), figsize=figsize or (3 * len(LABELS), 3)
+    )
     for index, label in enumerate(LABELS):
         matrix = confusion_matrix(y_true[:, index], y_pred[:, index], labels=[0, 1])
         ax = axes[index]
@@ -71,13 +83,16 @@ def confusion_matrices(
                     ha="center",
                     va="center",
                     color="black" if matrix[row, column] < matrix.max() / 2 else "white",
-                    fontsize=9,
+                    fontsize=9 * fontsize_scale,
                 )
-        ax.set_title(label, fontsize=10)
-        ax.set_xticks([0, 1], ["pred 0", "pred 1"], fontsize=8)
-        ax.set_yticks([0, 1], ["true 0", "true 1"], fontsize=8)
-    fig.suptitle("Confusion matrices at the selected thresholds")
-    return _save(fig, path)
+        ax.set_title(label, fontsize=10 * fontsize_scale)
+        ax.set_xticks([0, 1], ["pred 0", "pred 1"], fontsize=8 * fontsize_scale)
+        ax.set_yticks([0, 1], ["true 0", "true 1"], fontsize=8 * fontsize_scale)
+    fig.suptitle(
+        "Confusion matrices at the selected thresholds",
+        fontsize=None if fontsize_scale == 1.0 else 11 * fontsize_scale,
+    )
+    return _save(fig, path, dpi=dpi)
 
 
 def training_curves(history_path: Path, path: Path) -> Path:
