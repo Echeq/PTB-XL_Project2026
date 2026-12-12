@@ -38,10 +38,10 @@ published in this repo.
 - [x] Dataset v1.0.3 downloaded, CRC-verified, extracted
 - [x] Python 3.12 environment, dependencies, `requirements.txt`
 - [x] Modular monolith skeleton (`src/ptbxl_ecg/`)
-- [x] Labels, splits, metrics, preprocessing + 19 tests
+- [x] Labels, splits, metrics, preprocessing + tests
 - [x] Task 1 statistics on real data
 - [x] Waveform cache (21,388 records, 152 s, 0 NaN)
-- [x] Dataset, ResNet1D, training loop, evaluation, figures (33 tests)
+- [x] Dataset, ResNet1D, training loop, evaluation, figures (87 tests)
 - [x] Smoke run end-to-end (`runs/smoke/`)
 - [x] Full training (F3) → comparison (F4) → error analysis (F5) → report/slides
       (baseline + weighted runs, 5 error cases, 10-page `.docx`, slide deck,

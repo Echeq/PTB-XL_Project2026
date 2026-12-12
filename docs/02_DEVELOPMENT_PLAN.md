@@ -31,7 +31,7 @@ Effort in person-days of part-time work (≈ 4–5 effective hours).
 |---|---|
 | Result | Python 3.12.16 venv, torch 2.15.0+cpu, numpy 2.5.5, pandas 3.1.1, sklearn 1.9.1, wfdb 5.2.0 |
 | Result | `requirements.txt` frozen, modular package installed editable, `ptbxl-ecg` entry point |
-| Gate G0 | `pytest -q` green from a clean shell · **passed (19 tests)** |
+| Gate G0 | `pytest -q` green from a clean shell · **passed (19 tests at the time; 87 today)** |
 
 ### F1 — Data, labels, statistics · 1.0 d — **DONE**
 
