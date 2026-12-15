@@ -6,9 +6,10 @@ diagnostic superclasses **NORM, MI, STTC, CD, HYP**.
 
 > Course project. Not a medical device.
 
-**Status:** data pipeline, labels, model, training and evaluation are implemented
-and verified end-to-end with a smoke run. The full training run is the next
-milestone. See `docs/00_OBJECTIVE.md` and `docs/02_DEVELOPMENT_PLAN.md`.
+**Status:** data pipeline, labels, model, training, evaluation, figures, report
+and slides are implemented and verified end-to-end (87 passing tests). Reported
+runs live under `runs/`; the lean submission package contains the report, slides
+and code only. See `docs/00_OBJECTIVE.md` and `docs/02_DEVELOPMENT_PLAN.md`.
 
 ---
 
@@ -27,7 +28,7 @@ uv pip install -e . --no-build-isolation
 Verified versions: Python 3.12.16, torch 2.15.0+cpu, numpy 2.5.5, pandas 3.1.1,
 scikit-learn 1.9.1, scipy 1.18.1, wfdb 5.2.0, matplotlib, PyYAML.
 
-Tests: `pytest -q` → 33 passed.
+Tests: `pytest -q` → 87 passed.
 
 ---
 
@@ -125,6 +126,22 @@ ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base
 
 # evaluate: thresholds from validation, metrics and figures for val + test
 ptbxl-ecg evaluate --run runs/resnet1d_base
+
+# error analysis, run comparison and report figures/tables
+ptbxl-ecg analyze-errors --run runs/resnet1d_base --n 5
+ptbxl-ecg compare --runs runs/resnet1d_base runs/resnet1d_weighted \
+  --out reports/comparison.csv
+ptbxl-ecg report-assets --run runs/resnet1d_base \
+  --comparison runs/resnet1d_base runs/resnet1d_weighted
+
+# rebuild the human deliverables and the submission archive
+ptbxl-ecg build-report --run runs/resnet1d_base --out 01_实验报告.docx
+ptbxl-ecg build-slides --run runs/resnet1d_base --out 02_汇报PPT.pptx
+ptbxl-ecg package --report 01_实验报告.docx --slides 02_汇报PPT.pptx \
+  --class-name CLASS --student-id ID --name NAME --lean
+
+# run the test suite
+pytest -q
 ```
 
 Fast smoke run (about 15 s):
@@ -133,6 +150,13 @@ Fast smoke run (about 15 s):
 ptbxl-ecg train --limit 1024 --epochs 2 --run-name smoke
 ptbxl-ecg evaluate --run runs/smoke
 ```
+
+Model weights are not shipped in the lean submission package. Retrain the
+reported baseline from scratch with
+`ptbxl-ecg train --config configs/base.yaml --run-name resnet1d_base`
+(about 7 minutes on CPU, 12 epochs), then run the evaluation commands above.
+
+Optional: the public repository with full experiment history is at https://github.com/Echeq/PTB-XL_Project2026.
 
 ---
 
@@ -197,7 +221,8 @@ supports annotation/ambiguity as a main source of residual error.
 
 - 100 Hz signals, five grouped superclasses, single seed unless stated.
 - Labels inherit the annotation noise of the original clinical reports.
-- The model is an academic exercise; it must not be used for diagnosis.
+- The model is an academic exercise, not a medical device; it must not be used
+  for diagnosis.
 
 ---
 

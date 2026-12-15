@@ -370,7 +370,9 @@ def build_docx(
         f"{int(train.get('epochs_run', 12))} — "
         f"{int(train.get('epochs_run', 12)) - int(train.get('best_epoch', 0))} epochs after "
         f"its best epoch ({int(train.get('best_epoch', 0))}). The checkpoint "
-        "with the best validation macro AUROC is kept."
+        "with the best validation macro AUROC is kept. Software: Python 3.12.16, "
+        "PyTorch 2.15.0+cpu, scikit-learn 1.9.1 and WFDB 5.2.0; CPU-only "
+        "(8 cores, 23 GB RAM)."
     )
     _figure(
         document,
@@ -673,7 +675,7 @@ def build_docx(
         "the five superclasses hide clinically important subclasses; calibration is fitted "
         "on a single validation split; no external validation cohort is used; and the model "
         "is trained from scratch on CPU, so it is deliberately small. The system is an "
-        "academic exercise and must not be used for diagnosis."
+        "academic exercise, not a medical device, and must not be used for diagnosis."
     )
     document.add_paragraph(
         "Positioning in the literature: these results were obtained with a compact "
