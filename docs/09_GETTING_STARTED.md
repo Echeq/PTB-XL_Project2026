@@ -22,7 +22,7 @@ Everything below was executed on this machine and produced the artifacts listed.
 ## 1. Environment creation (done)
 
 ```bash
-cd /home/echeq/Projects/MedicalAI
+cd PTB-XL_Project2026
 
 uv venv --python 3.12 .venv
 source .venv/bin/activate
