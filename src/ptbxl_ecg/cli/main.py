@@ -113,6 +113,11 @@ def build_parser() -> argparse.ArgumentParser:
     pkg.add_argument("--class-name", default="CLASS")
     pkg.add_argument("--student-id", "--id", dest="student_id", default="ID")
     pkg.add_argument("--name", default="NAME")
+    pkg.add_argument(
+        "--lean",
+        action="store_true",
+        help="code only: exclude runs/, reports/ and weights from the archive",
+    )
 
     return parser
 
@@ -189,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
                 class_name=args.class_name,
                 student_id=args.student_id,
                 name=args.name,
+                lean=args.lean,
             )
             print(json.dumps(result, indent=2))
             return 0
