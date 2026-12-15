@@ -7,6 +7,7 @@ Every number comes from ``reports/report_data.json`` (built by
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from docx import Document
@@ -39,6 +40,24 @@ def _pct(value, digits: int = 2) -> str:
     return f"{_f(value, digits)} %"
 
 
+_NUMBER_WORDS = {
+    1: "one",
+    2: "two",
+    3: "three",
+    4: "four",
+    5: "five",
+    6: "six",
+    7: "seven",
+    8: "eight",
+    9: "nine",
+    10: "ten",
+}
+
+
+def _number_word(value: int) -> str:
+    return _NUMBER_WORDS.get(abs(int(value)), str(value))
+
+
 def _set_keep_next(row) -> None:
     """Mark every paragraph in a table row with w:keepNext (keep with following row)."""
     for cell in row.cells:
@@ -46,10 +65,20 @@ def _set_keep_next(row) -> None:
             paragraph._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
 
 
-def _table(document: Document, headers: list[str], rows: list[list[str]], cant_split: bool = False, keep_together: bool = False) -> None:
+def _table(
+    document: Document,
+    headers: list[str],
+    rows: list[list[str]],
+    cant_split: bool = False,
+    keep_together: bool = False,
+    keep_last: bool = False,
+) -> None:
     table = document.add_table(rows=1, cols=len(headers))
     table.style = "Light Grid Accent 1"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    if cant_split or keep_together:
+        # Keep every row on one page: a row never breaks across pages.
+        table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
     for index, header in enumerate(headers):
         cell = table.rows[0].cells[index]
         cell.text = header
@@ -59,8 +88,7 @@ def _table(document: Document, headers: list[str], rows: list[list[str]], cant_s
                 run.font.size = Pt(9)
     for row in rows:
         table_row = table.add_row()
-        if cant_split:
-            # Keep each case on one page: a row never breaks across pages.
+        if cant_split or keep_together:
             table_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
         cells = table_row.cells
         for index, value in enumerate(row):
@@ -73,6 +101,9 @@ def _table(document: Document, headers: list[str], rows: list[list[str]], cant_s
         # paragraph of every row except the last keeps with what follows.
         for table_row in table.rows[:-1]:
             _set_keep_next(table_row)
+        if keep_last:
+            # Also keep the final row with the following footnote/paragraph.
+            _set_keep_next(table.rows[-1])
 
 
 def _error_cell(value: object) -> str:
@@ -158,6 +189,7 @@ def build_docx(
     test_macro = test.get("macro", {})
     test_micro = test.get("micro", {})
     reference = test.get("macro_at_0.5", {})
+    micro_reference = test.get("micro_at_0.5", {})
     comparison = payload.get("comparison", [])
     errors = payload.get("errors", {})
     quality = payload.get("error_by_quality", [])
@@ -276,7 +308,8 @@ def build_docx(
         "diagnostic superclass. The label order is fixed to NORM, MI, STTC, CD, HYP in "
         "code, tables and figures."
     )
-    document.add_paragraph("Table 1. Diagnostic superclasses used as labels.")
+    table1_caption = document.add_paragraph("Table 1. Diagnostic superclasses used as labels.")
+    table1_caption._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
     _table(
         document,
         ["Label", "Meaning", "Positive records"],
@@ -297,6 +330,7 @@ def build_docx(
             ]
             for label in LABELS
         ],
+        keep_together=True,
     )
 
     # ---------------- 3 data ----------------
@@ -329,7 +363,8 @@ def build_docx(
     )
     split_audit = payload.get("split_audit", {})
     if split_audit:
-        document.add_paragraph("Table 2. Official stratified split used in all experiments.")
+        table2_caption = document.add_paragraph("Table 2. Official stratified split used in all experiments.")
+        table2_caption._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
         _table(
             document,
             ["Split", "Records", "Patients"],
@@ -342,6 +377,7 @@ def build_docx(
                 for split in ("train", "val", "test")
             ]
             + [["shared patients", "0", "0"]],
+            keep_together=True,
         )
     _figure(
         document,
@@ -364,12 +400,12 @@ def build_docx(
         "residual stages with widths 32, 64, 128 and 128, global average pooling and a "
         "linear layer producing five logits. Training minimises binary cross-entropy with "
         f"logits, using AdamW (learning rate {_f(train.get('lr', 0.001), 4)}, weight decay "
-        f"{_f(train.get('weight_decay', 0.0001), 4)}), batch size {int(train.get('batch_size', 64))}, "
-        f"up to {int(hyper.get('epochs', 40))} epochs with cosine decay; early stopping "
-        f"(patience {int(hyper.get('patience', 8))}) stopped the base run at epoch "
+        f"{_f(train.get('weight_decay', 0.0001), 4)}), batch size {int(train.get('batch_size', 64))}. "
+        f"Training ran up to a maximum of {int(hyper.get('epochs', 40))} epochs with cosine decay; "
+        f"early stopping (patience {int(hyper.get('patience', 8))}) ended the base run at epoch "
         f"{int(train.get('epochs_run', 12))} — "
-        f"{int(train.get('epochs_run', 12)) - int(train.get('best_epoch', 0))} epochs after "
-        f"its best epoch ({int(train.get('best_epoch', 0))}). The checkpoint "
+        f"{_number_word(int(train.get('epochs_run', 12)) - int(train.get('best_epoch', 0)))} epochs "
+        f"after its best epoch (epoch {int(train.get('best_epoch', 0))}). The checkpoint "
         "with the best validation macro AUROC is kept. Software: Python 3.12.16, "
         "PyTorch 2.15.0+cpu, scikit-learn 1.9.1 and WFDB 5.2.0; CPU-only "
         "(8 cores, 23 GB RAM)."
@@ -396,8 +432,9 @@ def build_docx(
         "n_positives on the training split) and focal loss with γ = 2, the paper value, "
         "untuned; one architecture variant adds squeeze-and-excitation blocks with "
         "reduction r = 16 to each residual stage. Confidence calibration uses temperature "
-        "scaling (shared and per-class temperatures) fitted on the validation split only, "
-        "recovered from stored probabilities with a clipped-logit transform."
+        "scaling: both a single shared temperature across classes and one temperature per "
+        "class are fitted on the validation split only (recovered from stored probabilities "
+        "with a clipped-logit transform), and the per-class variant is reported."
     )
 
     # ---------------- 5 results ----------------
@@ -415,7 +452,8 @@ def build_docx(
     document.add_paragraph(
         "— = not applicable (macro/micro aggregate over per-class thresholds)."
     )
-    document.add_paragraph("Table 4. Macro and micro aggregates.")
+    table4_caption = document.add_paragraph("Table 4. Macro and micro aggregates.")
+    table4_caption._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
     _table(
         document,
         ["Aggregate", "AUROC", "AUPRC", "Precision", "Recall", "F1"],
@@ -444,7 +482,16 @@ def build_docx(
                 _f(reference.get("recall")),
                 _f(reference.get("f1")),
             ],
+            [
+                "micro (0.5)",
+                _f(micro_reference.get("auroc")),
+                _f(micro_reference.get("auprc")),
+                _f(micro_reference.get("precision")),
+                _f(micro_reference.get("recall")),
+                _f(micro_reference.get("f1")),
+            ],
         ],
+        keep_together=True,
     )
     document.add_paragraph(
         "Threshold tuning mainly affects precision and recall, not AUROC: the ranking of "
@@ -491,13 +538,34 @@ def build_docx(
             [display, _cell("macro", "auroc", run), _cell("macro", "f1", run), _cell("HYP", "f1", run)]
             for run, display in run_order
         ]
+        seed_hyp_values = []
+        for seed_run in ("resnet1d_base", "resnet1d_seed43", "resnet1d_seed44"):
+            seed_value = next(
+                (
+                    row.get(seed_run)
+                    for row in comparison
+                    if row.get("label") == "HYP" and row.get("metric") == "f1"
+                ),
+                None,
+            )
+            if seed_value is not None:
+                seed_hyp_values.append(float(seed_value))
+        if len(seed_hyp_values) >= 2:
+            seed_hyp_mean = sum(seed_hyp_values) / len(seed_hyp_values)
+            seed_hyp_std = math.sqrt(
+                sum((value - seed_hyp_mean) ** 2 for value in seed_hyp_values)
+                / (len(seed_hyp_values) - 1)
+            )
+            seed_hyp_cell = f"{_f(seed_hyp_mean)} ± {_f(seed_hyp_std, 4)}"
+        else:
+            seed_hyp_cell = "-"
         if seed_stats:
             comparison_rows.append(
                 [
                     "seed mean ± std (3 seeds)",
                     f"{_f(seed_stats.get('macro_auroc_mean'))} ± {_f(seed_stats.get('macro_auroc_std'), 4)}",
                     f"{_f(seed_stats.get('macro_f1_mean'))} ± {_f(seed_stats.get('macro_f1_std'), 4)}",
-                    "-",
+                    seed_hyp_cell,
                 ]
             )
         caption = document.add_paragraph("Table 5. Six runs under identical data, split and budget (test).")
@@ -543,8 +611,9 @@ def build_docx(
         weighted_before = (weighted_calibration.get("before") or {}).get("test", {})
         weighted_after = (weighted_calibration.get("after_per_class") or {}).get("test", {})
         document.add_paragraph(
-            "Calibration. Temperature scaling with per-class temperatures (fitted on the "
-            "validation split only) improves the test Brier score "
+            "Calibration. We fit both a single shared temperature across classes and one "
+            "temperature per class on the validation split only; the per-class variant is "
+            "reported. It improves the test Brier score "
             f"{_f(cal_before.get('brier'))} → {_f(cal_after.get('brier'))} and ECE "
             f"{_f(cal_before.get('ece'))} → {_f(cal_after.get('ece'))} on the base run. "
             "Temperature scaling is strictly monotone per class, so it does NOT improve "
@@ -596,12 +665,15 @@ def build_docx(
                 ]
             )
     if case_rows:
-        document.add_paragraph("Table 6. Selected misclassified test cases.")
+        table6_caption = document.add_paragraph("Table 6. Selected misclassified test cases.")
+        table6_caption._p.get_or_add_pPr().append(OxmlElement("w:keepNext"))
         _table(
             document,
             ["ecg_id", "True", "Predicted", "False negatives", "False positives", "Hypothesis"],
             case_rows,
             cant_split=True,
+            keep_together=True,
+            keep_last=True,
         )
         footnote = document.add_paragraph()
         footnote_run = footnote.add_run(
