@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 
 from pptx import Presentation
@@ -11,6 +10,8 @@ from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 
 from ..domain.labels import LABELS
+
+REPORT_DATE = "2026-12-05"
 
 ACCENT = RGBColor(0x1F, 0x4E, 0x79)
 TEXT = RGBColor(0x22, 0x22, 0x22)
@@ -156,7 +157,7 @@ def build_pptx(
 
     box = slide.shapes.add_textbox(Inches(0.9), Inches(5.6), Inches(11.5), Inches(1.0))
     frame = box.text_frame
-    frame.text = f"{author} — {student_id} · {date.today().isoformat()}"
+    frame.text = f"{author} — {student_id} · {REPORT_DATE}"
     frame.paragraphs[0].font.size = Pt(14)
 
     # 2 — motivation

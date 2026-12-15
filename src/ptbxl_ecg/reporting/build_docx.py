@@ -7,7 +7,6 @@ Every number comes from ``reports/report_data.json`` (built by
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 
 from docx import Document
@@ -17,6 +16,8 @@ from docx.oxml import OxmlElement
 from docx.shared import Inches, Pt
 
 from ..domain.labels import LABELS
+
+REPORT_DATE = "December 5, 2026"
 
 LABEL_MEANINGS = {
     "NORM": "Normal ECG",
@@ -211,7 +212,7 @@ def build_docx(
     for line in (
         course,
         f"{author} — {student_id}",
-        date.today().isoformat(),
+        REPORT_DATE,
     ):
         paragraph = document.add_paragraph(line)
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
