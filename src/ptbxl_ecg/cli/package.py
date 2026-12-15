@@ -17,6 +17,7 @@ def run(
     class_name: str,
     student_id: str,
     name: str,
+    lean: bool = False,
 ) -> dict[str, object]:
     archive = package(
         out_dir,
@@ -25,5 +26,6 @@ def run(
         class_name=class_name,
         student_id=student_id,
         name=name,
+        lean=lean,
     )
     return {"archive": str(archive), "bytes": archive.stat().st_size}
